@@ -27,6 +27,7 @@ import { submitInPlace } from "@/components/ui/submit-in-place";
 import { closeOnBackdrop } from "@/components/ui/backdrop";
 import { OFFLINE, reach } from "@/components/ui/offline";
 import { openModal } from "@/components/ui/use-modal";
+import ProjectWebhooks from "./project-webhooks";
 
 function ChangeForm({ children, operation, projectId, onSubmit, onSuccess, className = "workspace-form", id }: {
   children?: ReactNode; operation: string; projectId?: number; id?: string;
@@ -187,6 +188,8 @@ export default function ProjectsView({ projects, today, canCreateProjects }: {
               </div></ManageMenu>}
             </li>)}</ul>
           </section> },
+        // Only for those who may change the project: they decide what leaves it.
+        ...(project.canEdit ? [{ key: "integrations", label: "Integrations", content: <ProjectWebhooks projectId={project.id} /> }] : []),
       ]} />
     </>}
 

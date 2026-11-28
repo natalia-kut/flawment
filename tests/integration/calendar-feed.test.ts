@@ -21,20 +21,20 @@ async function feed(token: string) {
 
 test("a calendar feed shows your deadlines, project ends and time off, as the app does", async () => {
   const prefix = "cal-test-" + randomUUID().slice(0, 8);
-  const today = workspaceToday();
-  const day = (offset: number) => new Date(addDays(today, offset));
-  const team = await prisma.team.create({ data: { name: prefix, name_key: prefix } });
-  const person = (name: string, lead = false) => prisma.user.create({ data: {
-    username: prefix + name, email: `${prefix}${name}@example.test`, password: "x", first_name: name, last_name: "Calendar",
-    team_id: team.id, team_lead: lead,
-  } });
-  const lead = await person("Lead", true);
-  const member = await person("Member");
-  const project = await prisma.project.create({ data: {
-    name: prefix + " project", start_date: day(-10), end_date: day(20), owner_id: lead.id,
-    memberships: { create: [{ user_id: lead.id, role: "OWNER" }, { user_id: member.id, role: "CONTRIBUTOR" }] },
-  } });
   try {
+    const today = workspaceToday();
+    const day = (offset: number) => new Date(addDays(today, offset));
+    const team = await prisma.team.create({ data: { name: prefix, name_key: prefix } });
+    const person = (name: string, lead = false) => prisma.user.create({ data: {
+      username: prefix + name, email: `${prefix}${name}@example.test`, password: "x", first_name: name, last_name: "Calendar",
+      team_id: team.id, team_lead: lead,
+    } });
+    const lead = await person("Lead", true);
+    const member = await person("Member");
+    const project = await prisma.project.create({ data: {
+      name: prefix + " project", start_date: day(-10), end_date: day(20), owner_id: lead.id,
+      memberships: { create: [{ user_id: lead.id, role: "OWNER" }, { user_id: member.id, role: "CONTRIBUTOR" }] },
+    } });
     const task = (title: string, status: "TO_DO" | "COMPLETED", assignee = lead.id) => prisma.task.create({ data: {
       title, status, deadline: day(3), project_id: project.id, created_by: lead.id, assigned_to: assignee,
     } });
@@ -76,9 +76,10 @@ test("a calendar feed shows your deadlines, project ends and time off, as the ap
     await prisma.apiToken.deleteMany({ where: { user_id: lead.id } });
     assert.equal((await feed(token)).status, 404, "a revoked token");
   } finally {
-    await prisma.project.delete({ where: { id: project.id } });
-    await prisma.user.deleteMany({ where: { id: { in: [lead.id, member.id] } } });
-    await prisma.team.delete({ where: { id: team.id } });
+    // By prefix, so whatever was made before a failure goes too.
+    await prisma.project.deleteMany({ where: { name: { startsWith: prefix } } });
+    await prisma.user.deleteMany({ where: { username: { startsWith: prefix } } });
+    await prisma.team.deleteMany({ where: { name_key: { startsWith: prefix } } });
     await prisma.$disconnect();
   }
 });

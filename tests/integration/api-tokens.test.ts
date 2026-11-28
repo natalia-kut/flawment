@@ -27,14 +27,14 @@ async function rejects(call: Promise<unknown>, pattern: RegExp) {
 
 test("an access token acts as its owner, only for its scopes, until it expires or is revoked", async () => {
   const prefix = "token-test-" + randomUUID().slice(0, 8);
-  const password = await hashPassword("a password 123");
-  const [owner, other] = await Promise.all(["a", "b"].map((name) => prisma.user.create({ data: {
-    username: prefix + name, email: `${prefix}${name}@example.test`, password, first_name: "Test", last_name: "Token",
-  } })));
-  const project = await prisma.project.create({ data: {
-    name: prefix, start_date: new Date("2026-01-01"), owner_id: owner.id, memberships: { create: { user_id: owner.id, role: "OWNER" } },
-  } });
   try {
+    const password = await hashPassword("a password 123");
+    const [owner, other] = await Promise.all(["a", "b"].map((name) => prisma.user.create({ data: {
+      username: prefix + name, email: `${prefix}${name}@example.test`, password, first_name: "Test", last_name: "Token",
+    } })));
+    const project = await prisma.project.create({ data: {
+      name: prefix, start_date: new Date("2026-01-01"), owner_id: owner.id, memberships: { create: { user_id: owner.id, role: "OWNER" } },
+    } });
     await rejects(createApiToken(owner.id, tokenForm({ name: "  " })), /name/);
     await rejects(createApiToken(owner.id, tokenForm({ scopes: [] })), /used for/);
     await rejects(createApiToken(owner.id, tokenForm({ scopes: ["SUPER_ADMIN"] })), /used for/);
@@ -76,8 +76,9 @@ test("an access token acts as its owner, only for its scopes, until it expires o
     assert.equal((await listApiTokens(owner.id)).length, MAX_TOKENS);
     assert.equal(await deleteAllApiTokens(owner.id), MAX_TOKENS);
   } finally {
-    await prisma.project.delete({ where: { id: project.id } });
-    await prisma.user.deleteMany({ where: { id: { in: [owner.id, other.id] } } });
+    // By prefix, so whatever was made before a failure goes too.
+    await prisma.project.deleteMany({ where: { name: { startsWith: prefix } } });
+    await prisma.user.deleteMany({ where: { username: { startsWith: prefix } } });
     await prisma.$disconnect();
   }
 });

@@ -47,7 +47,6 @@ const navIcons: Record<NavigationItem, ReactNode> = {
 /** What the sidebar calls each page, where it differs from the item (and its ?view=). */
 const navLabels: Partial<Record<NavigationItem, string>> = { Team: "Teams" };
 
-/** Pages only a super admin sees. */
 const adminOnly: readonly NavigationItem[] = ["People"];
 
 export default function AppShell({ documents, projects, tasks, task, profile, team, timeOff, people, directory, user, workspace, sidebarCollapsed = false }: {

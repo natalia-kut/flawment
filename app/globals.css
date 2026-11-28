@@ -453,8 +453,13 @@ input[type=date]::-webkit-calendar-picker-indicator:hover { background-color: va
 .workspace-form :is(input, select, textarea):focus-visible { outline: 3px solid var(--accent-border); outline-offset: 2px; }
 .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .workspace-form button:disabled, .workspace-form fieldset:disabled button, .compact-form fieldset:disabled button { opacity: .55; cursor: wait; }
-.form-error { color: var(--critical); font-size: 14px; }
-.form-success { color: var(--success-strong); font-size: 14px; }
+/* Also inside cards, whose paragraphs are muted (.workspace-card p): an error must look like one. */
+.form-error, .workspace-card p.form-error { color: var(--critical); font-size: 14px; }
+.form-success, .workspace-card p.form-success { color: var(--success-strong); font-size: 14px; }
+/* A field with a problem, and the problem under it (forms outside the sign-in pages). */
+.workspace-form label.invalid input { border-color: var(--critical); }
+.workspace-form label.invalid input:focus-visible { outline-color: var(--critical-border); }
+.field-error { font-size: 12px; font-weight: 500; line-height: 1.35; color: var(--critical); }
 .projects-workspace { min-width: 0; }
 /* White on cream already sets a card apart: no frame on top of it (one level of containers). */
 .workspace-card { background: var(--card); border-radius: 14px; padding: 24px; min-width: 0; }
@@ -537,7 +542,6 @@ input[type=date]::-webkit-calendar-picker-indicator:hover { background-color: va
   .sidebar, .sidebar-toggle svg { transition: none; }
 }
 
-/* Hidden on screen, still read by screen readers. */
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -572,6 +576,50 @@ input[type=date]::-webkit-calendar-picker-indicator:hover { background-color: va
 .account-menu button svg { color: var(--muted); flex-shrink: 0; }
 .account-menu button:hover:not(:disabled), .account-menu button:focus-visible { background: var(--surface-sunken); outline: none; }
 .account-menu-signout { margin: 6px 0 0; }
+
+/* A project's Slack and Discord channels (Integrations tab). */
+.webhooks-intro { margin: 0 0 18px; color: var(--muted); font-size: 13.5px; }
+.channel-icon { display: inline-grid; flex: none; place-items: center; border-radius: 10px; box-shadow: inset 0 0 0 1px #0000000f; }
+.channel-icon.empty { width: 28px; height: 28px; border-radius: 8px; background: var(--surface-sunken); }
+.workspace-form.webhook-form { margin: 0 0 18px; padding: 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-sunken); }
+.webhook-form .muted-value { margin: 0; font-size: 12.5px; }
+.webhook-form-row { display: grid; grid-template-columns: minmax(160px, 1fr) minmax(0, 2.4fr); gap: 12px; }
+.webhook-url-field { position: relative; display: block; }
+.webhook-url-field .channel-icon { position: absolute; top: 50%; left: 9px; transform: translateY(-50%); }
+.webhook-url-field input { padding-left: 46px; }
+/* Events as toggle chips; the checkbox stays, hidden, for forms and keyboards. */
+.event-chips { margin: 0; padding: 0; border: 0; }
+.event-chips legend { margin-bottom: 8px; font-size: 13px; font-weight: 600; }
+.event-chips > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.workspace-form .event-chip, .event-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--muted); cursor: pointer; font-size: 13px; font-weight: 600; transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease; }
+.event-chip input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.event-chip .event-check { display: none; }
+.event-chip:hover { border-color: var(--accent-border); color: var(--foreground); }
+.event-chip:has(input:checked) { border-color: var(--accent-border); background: var(--accent-soft); color: var(--accent-strong); }
+.event-chip:has(input:checked) .event-check { display: block; }
+.event-chip:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.event-chips:disabled .event-chip { cursor: wait; opacity: .7; }
+.webhook-empty { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 14px; }
+.webhook-service { display: flex; align-items: flex-start; gap: 14px; padding: 16px; border: 1px solid var(--border); border-radius: 12px; }
+.webhook-service p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+.webhook-empty .primary-button { grid-column: 1 / -1; justify-self: start; }
+.webhook-list { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.webhook-list > li { display: grid; gap: 14px; padding: 16px 18px; border: 1px solid var(--border); border-radius: 12px; }
+.webhook-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.webhook-title { display: grid; gap: 2px; min-width: 0; }
+.webhook-title strong { font-size: 15px; overflow-wrap: anywhere; }
+.webhook-title > span { color: var(--muted); font-size: 12.5px; }
+.webhook-url-end { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+.delivery-status { display: inline-flex; align-items: center; gap: 6px; max-width: 320px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.delivery-status::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.delivery-status.ok { background: var(--success-soft); color: var(--success-strong); }
+.delivery-status.failed { background: var(--critical-soft); color: var(--critical); }
+.delivery-status.idle { background: var(--surface-sunken); color: var(--muted); }
+.webhook-actions { display: flex; align-items: center; gap: 12px; margin-left: auto; }
+@media (max-width: 720px) {
+  .webhook-form-row, .webhook-empty { grid-template-columns: 1fr; }
+  .webhook-actions { margin-left: 0; }
+}
 
 /* The notification bell at the sidebar foot, and its list. */
 .notification-icon { position: relative; display: inline-flex; }
@@ -616,7 +664,6 @@ input[type=date]::-webkit-calendar-picker-indicator:hover { background-color: va
 .icon-button.edit:hover:not(:disabled) { background: var(--accent-soft); color: var(--accent-strong); }
 
 /* ---- My profile ---- */
-.profile-page { max-width: 1180px; }
 /* Photo and name at the top left, skills right under them, contact details down the right. */
 .profile-hero { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(260px, 380px); grid-template-rows: auto 1fr; align-items: center; gap: 34px 28px; margin-bottom: 24px; padding: 28px; }
 .profile-hero-photo { position: relative; display: grid; justify-items: center; }
@@ -694,7 +741,7 @@ input[type=date]::-webkit-calendar-picker-indicator:hover { background-color: va
 /* ---- Time off ---- */
 /* The form sets the row height. `contain: size` stops the list card from adding
    its own height, so it matches the form exactly and its list scrolls inside. */
-.time-off-layout { display: grid; grid-template-columns: minmax(300px, 400px) minmax(0, 1fr); gap: 24px; align-items: stretch; max-width: 1080px; }
+.time-off-layout { display: grid; grid-template-columns: minmax(300px, 400px) minmax(0, 1fr); gap: 24px; align-items: stretch; }
 .workspace-card.time-off-form h2 { margin-bottom: 6px; }
 .workspace-card.time-off-form > .field-help { margin: 0 0 18px; }
 .time-off-form fieldset { display: grid; gap: 16px; border: 0; padding: 0; margin: 0; min-width: 0; }
@@ -982,7 +1029,8 @@ button:focus-visible, a:focus-visible, summary:focus-visible,
 .admin-contact p { margin: 0 0 8px; font-size: 14px; color: var(--muted); }
 .admin-contact.compact { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
 .admin-contact-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 14px; }
-.admin-contact-list li { display: flex; flex-wrap: wrap; gap: 4px 10px; overflow-wrap: anywhere; }
+/* Baseline: the 13px link and the 14px name sit on one line of text. */
+.admin-contact-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; overflow-wrap: anywhere; }
 
 /*
  * Drop-down lists in the app's look: a rounded panel, options highlighted in the accent.

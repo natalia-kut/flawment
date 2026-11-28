@@ -23,19 +23,19 @@ const texts = async (user: { id: number; role: Actor["role"] }) =>
 
 test("changes to your work notify you, never the person who made them", async () => {
   const prefix = "notify-" + randomUUID().slice(0, 8);
-  const team = await prisma.team.create({ data: { name: prefix, name_key: prefix } });
-  const person = (name: string, extra: object = {}) => prisma.user.create({ data: {
-    username: prefix + name, email: `${prefix}${name}@example.test`, password: "x", first_name: name, last_name: "Test", team_id: team.id, ...extra,
-  } });
-  const owner = await person("Olga", { team_lead: true });
-  const worker = await person("Wit");
-  const outsider = await person("Ula");
-  const admin = await person("Ada", { role: "SUPER_ADMIN", team_id: null });
-  const project = await prisma.project.create({ data: {
-    name: prefix + " site", start_date: new Date("2026-01-01"), owner_id: owner.id,
-    memberships: { create: [{ user_id: owner.id, role: "OWNER" }] },
-  } });
   try {
+    const team = await prisma.team.create({ data: { name: prefix, name_key: prefix } });
+    const person = (name: string, extra: object = {}) => prisma.user.create({ data: {
+      username: prefix + name, email: `${prefix}${name}@example.test`, password: "x", first_name: name, last_name: "Test", team_id: team.id, ...extra,
+    } });
+    const owner = await person("Olga", { team_lead: true });
+    const worker = await person("Wit");
+    const outsider = await person("Ula");
+    const admin = await person("Ada", { role: "SUPER_ADMIN", team_id: null });
+    const project = await prisma.project.create({ data: {
+      name: prefix + " site", start_date: new Date("2026-01-01"), owner_id: owner.id,
+      memberships: { create: [{ user_id: owner.id, role: "OWNER" }] },
+    } });
     // Added to a project.
     await mutateProject(actorOf(owner), form({ operation: "add", project_id: project.id, user_id: worker.id, role: "CONTRIBUTOR" }));
     assert.deepEqual(await texts(worker), [`Olga Test added you to ${prefix} site`]);
@@ -84,11 +84,12 @@ test("changes to your work notify you, never the person who made them", async ()
     assert.equal(notificationText(decided).text, "declined your suggestion for Wit Test:");
     assert.equal(notificationHref(decided), "/?view=team");
   } finally {
-    await prisma.jobTitleRequest.deleteMany({ where: { user_id: worker.id } });
-    await prisma.jobTitle.deleteMany({ where: { name: prefix + " Senior" } });
-    await prisma.project.delete({ where: { id: project.id } });
-    await prisma.user.deleteMany({ where: { id: { in: [owner.id, worker.id, outsider.id, admin.id] } } });
-    await prisma.team.delete({ where: { id: team.id } });
+    // By prefix, so whatever was made before a failure goes too.
+    await prisma.jobTitleRequest.deleteMany({ where: { user: { username: { startsWith: prefix } } } });
+    await prisma.jobTitle.deleteMany({ where: { name: { startsWith: prefix } } });
+    await prisma.project.deleteMany({ where: { name: { startsWith: prefix } } });
+    await prisma.user.deleteMany({ where: { username: { startsWith: prefix } } });
+    await prisma.team.deleteMany({ where: { name_key: { startsWith: prefix } } });
     await prisma.$disconnect();
   }
 });

@@ -30,7 +30,8 @@
 .label { font-family: var(--font-geist-mono), monospace; font-size: .7rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .value { display: flex; align-items: center; min-height: 2.25rem; font-size: .9rem; font-weight: 600; overflow-wrap: anywhere; }
 .facts :is(select, input) { width: 100%; min-width: 0; height: 2.4rem; padding: 0 .7rem; font: inherit; font-size: .875rem; font-weight: 600; color: var(--foreground); background: #fff; border: 1px solid var(--border-strong); border-radius: .5rem; }
-.facts select { cursor: pointer; }
+/* A long name (an assignee, a stage) grows the field to two even lines instead of overflowing it. */
+.facts select { cursor: pointer; height: auto; min-height: 2.4rem; padding-block: .45rem; line-height: 1.3; }
 .late { font-style: normal; letter-spacing: 0; text-transform: none; font-weight: 600; color: var(--critical); }
 .person { display: flex; align-items: center; gap: .6rem; min-width: 0; }
 .person strong { font-weight: inherit; }

@@ -39,7 +39,7 @@ export async function getNotifications(actor: Actor, now = new Date()): Promise<
       select: {
         id: true, type: true, status: true, created_at: true, read_at: true,
         actor: { select: { first_name: true, last_name: true } },
-        task: { select: { id: true, title: true } },
+        task: { select: { id: true, title: true, deadline: true } },
         project: { select: { id: true, name: true } },
         title_request: { select: { title: true, status: true, user: { select: { first_name: true, last_name: true } } } },
       },
@@ -48,7 +48,8 @@ export async function getNotifications(actor: Actor, now = new Date()): Promise<
   return {
     unread,
     items: rows.map((row) => ({
-      id: row.id, type: row.type, actor: name(row.actor), task: row.task, project: row.project,
+      id: row.id, type: row.type, actor: name(row.actor), project: row.project,
+      task: row.task && { ...row.task, deadline: row.task.deadline?.toISOString().slice(0, 10) ?? null },
       request: row.title_request && { person: name(row.title_request.user)!, title: row.title_request.title, status: row.title_request.status },
       status: row.status, createdAt: row.created_at.toISOString(), read: row.read_at !== null,
     })),

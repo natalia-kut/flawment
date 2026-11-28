@@ -101,7 +101,6 @@ export default function AuthForm({ mode, next }: { mode: "login" | "register"; n
 
   const field = { onCheck: check } as const;
   return <main className={styles.page}>
-    {/* A large, faded wordmark behind the card. */}
     <div className={styles.backdrop} aria-hidden="true">flawment<span>.</span></div>
     <section className={styles.card}>
       <Link className={styles.brand} href="/">flawment<span>.</span></Link>

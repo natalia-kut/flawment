@@ -157,7 +157,7 @@ async function saveTask(actor: Actor, data: FormData, editing: boolean, partial 
       ? await tx.task.update({ where: { id: taskId, project_id: projectId }, data: values, select: { id: true } })
       : await tx.task.create({ data: { ...values, project_id: projectId, created_by: actor.id }, select: { id: true } });
     const newlyAssigned = assignedTo !== null && assignedTo !== existing?.assigned_to;
-    if (newlyAssigned) await notify(tx, { type: "TASK_ASSIGNED", recipients: [assignedTo], actorId: actor.id, taskId: saved.id });
+    if (newlyAssigned) await notify(tx, { type: "TASK_ASSIGNED", recipients: [assignedTo], actorId: actor.id, subjectId: assignedTo, taskId: saved.id });
     if (existing && existing.status !== status) {
       // Someone just handed the task gets the assignment, not also its status.
       await notify(tx, { type: "TASK_STATUS", recipients: [existing.created_by, newlyAssigned ? null : assignedTo], actorId: actor.id, taskId: saved.id, status });

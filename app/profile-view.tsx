@@ -132,7 +132,6 @@ export default function ProfileView({ user, today, administrators, tokens }: { t
           icon={<><circle cx="12" cy="8.5" r="3.6" /><path d="M5 20a7 7 0 0 1 14 0" /></>} />
       </ul>
 
-      {/* A full-width row along the bottom of the card. */}
       <div className="profile-hero-skills">
         <span className="profile-field-label" id="skills-label">Skills</span>
         <InlineSkills skills={user.skills} />

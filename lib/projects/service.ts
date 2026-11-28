@@ -97,7 +97,7 @@ export async function mutateProject(actor: Actor, data: FormData) {
         if (member) throw new ProjectError("This user is already a project member.");
         if (!target.is_active) throw new ProjectError("Choose an active user.");
         const added = await tx.projectMembership.create({ data: { project_id: projectId, user_id: userId, role } });
-        await notify(tx, { type: "PROJECT_ADDED", recipients: [userId], actorId: actor.id, projectId });
+        await notify(tx, { type: "PROJECT_ADDED", recipients: [userId], actorId: actor.id, subjectId: userId, projectId });
         return added;
       }
       if (!member) throw new ProjectError("This user is no longer a member.");
