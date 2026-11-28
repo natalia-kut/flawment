@@ -9,6 +9,17 @@ export function workspaceToday(now = new Date()) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Warsaw", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
 }
 
+/**
+ * When a Warsaw day begins, as an instant: "2026-11-28" is 2026-11-27T23:00Z
+ * in winter, 22:00Z in summer. Warsaw's hour at midnight UTC is the offset; on
+ * the days the clocks change, midnight UTC still comes before the change.
+ */
+export function workspaceDayStart(day: string) {
+  const midnightUtc = new Date(`${day}T00:00:00Z`);
+  const offset = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Warsaw", hour: "numeric", hourCycle: "h23" }).format(midnightUtc));
+  return new Date(midnightUtc.getTime() - offset * 3_600_000);
+}
+
 export function isValidDay(value: string) {
   return /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
 }
