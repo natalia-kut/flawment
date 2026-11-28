@@ -453,8 +453,13 @@ input[type=date]::-webkit-calendar-picker-indicator:hover { background-color: va
 .workspace-form :is(input, select, textarea):focus-visible { outline: 3px solid var(--accent-border); outline-offset: 2px; }
 .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .workspace-form button:disabled, .workspace-form fieldset:disabled button, .compact-form fieldset:disabled button { opacity: .55; cursor: wait; }
-.form-error { color: var(--critical); font-size: 14px; }
-.form-success { color: var(--success-strong); font-size: 14px; }
+/* Also inside cards, whose paragraphs are muted (.workspace-card p): an error must look like one. */
+.form-error, .workspace-card p.form-error { color: var(--critical); font-size: 14px; }
+.form-success, .workspace-card p.form-success { color: var(--success-strong); font-size: 14px; }
+/* A field with a problem, and the problem under it (forms outside the sign-in pages). */
+.workspace-form label.invalid input { border-color: var(--critical); }
+.workspace-form label.invalid input:focus-visible { outline-color: var(--critical-border); }
+.field-error { font-size: 12px; font-weight: 500; line-height: 1.35; color: var(--critical); }
 .projects-workspace { min-width: 0; }
 /* White on cream already sets a card apart: no frame on top of it (one level of containers). */
 .workspace-card { background: var(--card); border-radius: 14px; padding: 24px; min-width: 0; }
