@@ -14,6 +14,8 @@ Try it at [flawment.vercel.app](https://flawment.vercel.app).
 - **People and teams:** profiles, statuses, job titles and time off.
 - **Flawiusz:** an AI assistant that answers questions about projects, deadlines and
   the team, and creates document templates.
+- **Notifications and integrations:** a notification bell, Slack and Discord channels
+  per project, daily deadline reminders, a calendar feed and personal access tokens.
 
 ![Dashboard with the Flawiusz assistant, key numbers, a calendar and upcoming tasks](.github/screenshots/dashboard.webp)
 
@@ -25,6 +27,8 @@ Try it at [flawment.vercel.app](https://flawment.vercel.app).
 | ![Project page with progress, status, period and the open tasks](.github/screenshots/project.webp) | ![Tasks board grouped by project, with filters](.github/screenshots/tasks.webp) |
 | **Task page** | **Documents** |
 | ![Task page with a file, a discussion and the details panel](.github/screenshots/task.webp) | ![Weekly update generated from a project's data](.github/screenshots/documents.webp) |
+| **Notifications** | **Slack and Discord** |
+| ![The notification bell open over the dashboard, with unread comments, status changes and a reminder](.github/screenshots/notifications.webp) | ![A project's Integrations tab with a Discord and a Slack channel](.github/screenshots/integrations.webp) |
 
 Shown with the sample data from `npm run db:seed`.
 
@@ -102,3 +106,22 @@ the chat then shows that the assistant is not set up.
    ```
 
 3. Restart `npm run dev`.
+
+## Set up integrations
+
+Notifications work without any setup. For the rest:
+
+- **Slack and Discord:** a project's owner or coordinator pastes a channel's incoming
+  webhook address on the project's **Integrations** tab. Messages are sent from your
+  machine, so this works locally too.
+- **Calendar feed and access tokens:** on **My profile → Sign-in & security**. Google
+  Calendar fetches the feed from its own servers, so subscribing needs a public
+  address (a deployment), not `localhost`.
+- **Daily deadline reminders and webhook retries** run from `/api/cron/daily`, once a
+  day on Vercel (`vercel.json`). Set `CRON_SECRET` in the Vercel project's environment
+  variables; without it the route refuses every call. Locally, set it in `.env` and call
+  `curl -H "Authorization: Bearer <secret>" http://localhost:3000/api/cron/daily`.
+- `APP_URL` sets the address used in Slack and Discord links. On Vercel it defaults to
+  the production address.
+
+More in the Wiki: [Integrations](https://github.com/natalia-kut/flawment/wiki/Integrations).
