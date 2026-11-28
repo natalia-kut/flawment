@@ -119,6 +119,13 @@ test("a project's channels hear of its events through the outbox", async () => {
     const again = await sendDueReminders(today);
     assert.equal((await pending()).length, 1);
     assert.equal(again.channels, 0);
+    // The next day counts afresh, however late today's run was. Counted for this project only:
+    // the job covers the whole database, sample data included.
+    const reminders = () => prisma.notification.count({ where: { type: "TASK_DUE", task: { project_id: project.id } } });
+    const before = await reminders();
+    await sendDueReminders(addDays(today, 1));
+    assert.equal(await reminders() - before, 2, "Ship it, now overdue, and Write notes, now due today");
+    assert.equal((await pending()).length, 2);
 
     // The cron is closed without the secret, and to a wrong one.
     const saved = process.env.CRON_SECRET;

@@ -1,11 +1,8 @@
 import { prisma } from "@/lib/prisma";
 import { appUrl } from "@/lib/app-url";
-import { addDays, formatShortDay } from "@/lib/time-off/dates";
+import { addDays, formatShortDay, workspaceDayStart } from "@/lib/time-off/dates";
 import { enqueueWebhooks } from "@/lib/webhooks/deliver";
 import type { WebhookLine } from "@/lib/webhooks/format";
-
-/** A rerun of the cron on the same day must not remind anyone twice. */
-const ONCE_PER_MS = 20 * 3_600_000;
 
 const when = (deadline: string, today: string) =>
   deadline < today ? "overdue since" : deadline === today ? "due today," : "due tomorrow,";
@@ -15,13 +12,15 @@ const when = (deadline: string, today: string) =>
  * overdue since yesterday. The assignee gets a notification; each project's
  * channels that follow reminders get one message listing its tasks.
  */
-export async function sendDueReminders(today: string, now = new Date()) {
+export async function sendDueReminders(today: string) {
   const days = [addDays(today, -1), today, addDays(today, 1)];
   const tasks = await prisma.task.findMany({
     where: {
       deadline: { in: days.map((day) => new Date(day)) }, status: { notIn: ["COMPLETED", "CANCELLED"] },
       assigned_to: { not: null }, assignee: { is_active: true },
-      notices: { none: { type: "TASK_DUE", created_at: { gte: new Date(now.getTime() - ONCE_PER_MS) } } },
+      // Once per Warsaw day: a rerun the same day reminds nobody twice, and a run
+      // by hand in the afternoon does not stop the next morning's reminders.
+      notices: { none: { type: "TASK_DUE", created_at: { gte: workspaceDayStart(today) } } },
     },
     orderBy: [{ deadline: "asc" }, { id: "asc" }],
     select: {

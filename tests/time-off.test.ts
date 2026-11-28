@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { availability, mergeRanges, upcomingRanges } from "../lib/time-off/availability";
-import { daySpan, daysUntilBirthday, formatBirthday, formatMonthTick, formatRange, formatShortDay, nextAnniversary, todaysCelebrations, workspaceToday } from "../lib/time-off/dates";
+import { daySpan, daysUntilBirthday, formatBirthday, formatMonthTick, formatRange, formatShortDay, nextAnniversary, todaysCelebrations, workspaceDayStart, workspaceToday } from "../lib/time-off/dates";
 import { activeStatus, statusExpiry, workspaceMidnight } from "../lib/status/status";
 
 test("day helpers count both ends and format without the year", () => {
@@ -12,6 +12,11 @@ test("day helpers count both ends and format without the year", () => {
   assert.equal(formatBirthday("1995-03-14"), "14 March");
   // 23:30 UTC is already the next day in Warsaw.
   assert.equal(workspaceToday(new Date("2026-11-12T23:30:00Z")), "2026-11-13");
+  // A Warsaw day starts at 23:00 UTC in winter, 22:00 in summer, also on the days the clocks change.
+  assert.equal(workspaceDayStart("2026-11-28").toISOString(), "2026-11-27T23:00:00.000Z");
+  assert.equal(workspaceDayStart("2026-07-01").toISOString(), "2026-06-30T22:00:00.000Z");
+  assert.equal(workspaceDayStart("2026-03-29").toISOString(), "2026-03-28T23:00:00.000Z");
+  assert.equal(workspaceDayStart("2026-10-25").toISOString(), "2026-10-24T22:00:00.000Z");
 });
 
 test("birthdays count down to the next one, with 29 February on the 28th in other years", () => {
