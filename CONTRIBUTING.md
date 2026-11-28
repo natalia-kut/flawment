@@ -39,8 +39,10 @@ npm test
 npm run test:integration
 ```
 
-Integration tests need the local database to be running and migrated. They create
-temporary records and remove them afterward.
+Integration tests need the local database server to be running. They use a database
+of their own beside yours (`flawment_test`), which `npm run test:integration` creates
+and migrates, so your data never changes and cannot change their results. To run one
+file: `npm run test:integration -- tests/integration/tasks.test.ts`.
 
 ## Database changes
 
