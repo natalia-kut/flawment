@@ -80,7 +80,7 @@ Something not working? See
 | `npm run db:seed:admin` | Add the administrator to an existing installation |
 | `npm run db:demo` | Bring the sample projects up to date with today |
 | `npm test` | Run unit tests |
-| `npm run test:integration` | Run integration tests against the local database |
+| `npm run test:integration` | Run integration tests on their own database (`flawment_test`, created and migrated for them) |
 | `npm run lint` | Run ESLint |
 | `npm run build` | Create a production build |
 | `npm run start` | Serve the production build |
