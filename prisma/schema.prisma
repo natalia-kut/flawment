@@ -88,6 +88,7 @@ model User {
   api_tokens        ApiToken[]
   notifications     Notification[]     @relation("NotificationRecipient")
   notices_caused    Notification[]     @relation("NotificationActor")
+  webhooks_made     Webhook[]
   templates         DocumentTemplate[]
 
   title_requests_about   JobTitleRequest[] @relation("TitleRequestPerson")
@@ -183,6 +184,7 @@ enum NotificationType {
   PROJECT_ADDED
   TITLE_REQUEST
   TITLE_DECIDED
+  TASK_DUE
 }
 
 // Something that happened to a person's work, for the bell in the sidebar. Only
@@ -211,6 +213,48 @@ model Notification {
   @@index([task_id])
   @@index([project_id])
   @@index([title_request_id])
+}
+
+enum WebhookKind {
+  SLACK
+  DISCORD
+}
+
+// A Slack or Discord channel that hears of a project's events. The URL is a
+// secret (anyone with it can post to the channel): only its end is ever shown.
+model Webhook {
+  id         Int                @id @default(autoincrement())
+  project_id Int
+  project    Project            @relation(fields: [project_id], references: [id], onDelete: Cascade)
+  kind       WebhookKind
+  // What people call the channel, such as "#design".
+  name       String
+  url        String
+  events     NotificationType[]
+  created_by Int?
+  creator    User?              @relation(fields: [created_by], references: [id], onDelete: SetNull)
+  created_at DateTime           @default(now())
+  deliveries WebhookDelivery[]
+
+  @@index([project_id])
+}
+
+// The outbox: a message written in the transaction that made the change, and
+// sent after it commits. Failed sends are tried again by the daily cron.
+model WebhookDelivery {
+  id              Int       @id @default(autoincrement())
+  webhook_id      Int
+  webhook         Webhook   @relation(fields: [webhook_id], references: [id], onDelete: Cascade)
+  // What to say, before Slack or Discord formatting (see lib/webhooks/format.ts).
+  message         Json
+  attempts        Int       @default(0)
+  next_attempt_at DateTime  @default(now())
+  sent_at         DateTime?
+  last_error      String?
+  created_at      DateTime  @default(now())
+
+  @@index([sent_at, next_attempt_at])
+  @@index([webhook_id])
 }
 
 // What an access token may be used for.
@@ -259,6 +303,7 @@ model Project {
   stages             ProjectStage[]
   document_templates DocumentTemplate[]
   notifications      Notification[]
+  webhooks           Webhook[]
 
   created_at DateTime @default(now())
   updated_at DateTime @updatedAt

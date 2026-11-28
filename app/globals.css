@@ -573,6 +573,51 @@ input[type=date]::-webkit-calendar-picker-indicator:hover { background-color: va
 .account-menu button:hover:not(:disabled), .account-menu button:focus-visible { background: var(--surface-sunken); outline: none; }
 .account-menu-signout { margin: 6px 0 0; }
 
+/* A project's Slack and Discord channels (Integrations tab). */
+.webhooks-intro { margin: 0 0 18px; color: var(--muted); font-size: 13.5px; }
+.channel-icon { display: inline-grid; flex: none; place-items: center; border-radius: 10px; box-shadow: inset 0 0 0 1px #0000000f; }
+.channel-icon.empty { width: 28px; height: 28px; border-radius: 8px; background: var(--surface-sunken); }
+.workspace-form.webhook-form { margin: 0 0 18px; padding: 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-sunken); }
+.webhook-form .muted-value { margin: 0; font-size: 12.5px; }
+.webhook-form-row { display: grid; grid-template-columns: minmax(160px, 1fr) minmax(0, 2.4fr); gap: 12px; }
+.webhook-url-field { position: relative; display: block; }
+.webhook-url-field .channel-icon { position: absolute; top: 50%; left: 9px; transform: translateY(-50%); }
+.webhook-url-field input { padding-left: 46px; }
+/* Events as toggle chips; the checkbox stays, hidden, for forms and keyboards. */
+.event-chips { margin: 0; padding: 0; border: 0; }
+.event-chips legend { margin-bottom: 8px; font-size: 13px; font-weight: 600; }
+.event-chips > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.workspace-form .event-chip, .event-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--muted); cursor: pointer; font-size: 13px; font-weight: 600; transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease; }
+.event-chip input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.event-chip .event-check { display: none; }
+.event-chip:hover { border-color: var(--accent-border); color: var(--foreground); }
+.event-chip:has(input:checked) { border-color: var(--accent-border); background: var(--accent-soft); color: var(--accent-strong); }
+.event-chip:has(input:checked) .event-check { display: block; }
+.event-chip:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.event-chips:disabled .event-chip { cursor: wait; opacity: .7; }
+/* No channel yet: one tile per service. */
+.webhook-empty { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 14px; }
+.webhook-service { display: flex; align-items: flex-start; gap: 14px; padding: 16px; border: 1px solid var(--border); border-radius: 12px; }
+.webhook-service p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+.webhook-empty .primary-button { grid-column: 1 / -1; justify-self: start; }
+.webhook-list { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.webhook-list > li { display: grid; gap: 14px; padding: 16px 18px; border: 1px solid var(--border); border-radius: 12px; }
+.webhook-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.webhook-title { display: grid; gap: 2px; min-width: 0; }
+.webhook-title strong { font-size: 15px; overflow-wrap: anywhere; }
+.webhook-title > span { color: var(--muted); font-size: 12.5px; }
+.webhook-url-end { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+.delivery-status { display: inline-flex; align-items: center; gap: 6px; max-width: 320px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.delivery-status::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.delivery-status.ok { background: var(--success-soft); color: var(--success-strong); }
+.delivery-status.failed { background: var(--critical-soft); color: var(--critical); }
+.delivery-status.idle { background: var(--surface-sunken); color: var(--muted); }
+.webhook-actions { display: flex; align-items: center; gap: 12px; margin-left: auto; }
+@media (max-width: 720px) {
+  .webhook-form-row, .webhook-empty { grid-template-columns: 1fr; }
+  .webhook-actions { margin-left: 0; }
+}
+
 /* The notification bell at the sidebar foot, and its list. */
 .notification-icon { position: relative; display: inline-flex; }
 .notification-count { margin-left: auto; min-width: 22px; padding: 1px 7px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 11.5px; font-weight: 700; line-height: 1.5; text-align: center; }
