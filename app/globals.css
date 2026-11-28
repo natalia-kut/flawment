@@ -661,7 +661,6 @@ input[type=date]::-webkit-calendar-picker-indicator:hover { background-color: va
 .icon-button.edit:hover:not(:disabled) { background: var(--accent-soft); color: var(--accent-strong); }
 
 /* ---- My profile ---- */
-.profile-page { max-width: 1180px; }
 /* Photo and name at the top left, skills right under them, contact details down the right. */
 .profile-hero { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(260px, 380px); grid-template-rows: auto 1fr; align-items: center; gap: 34px 28px; margin-bottom: 24px; padding: 28px; }
 .profile-hero-photo { position: relative; display: grid; justify-items: center; }
@@ -739,7 +738,7 @@ input[type=date]::-webkit-calendar-picker-indicator:hover { background-color: va
 /* ---- Time off ---- */
 /* The form sets the row height. `contain: size` stops the list card from adding
    its own height, so it matches the form exactly and its list scrolls inside. */
-.time-off-layout { display: grid; grid-template-columns: minmax(300px, 400px) minmax(0, 1fr); gap: 24px; align-items: stretch; max-width: 1080px; }
+.time-off-layout { display: grid; grid-template-columns: minmax(300px, 400px) minmax(0, 1fr); gap: 24px; align-items: stretch; }
 .workspace-card.time-off-form h2 { margin-bottom: 6px; }
 .workspace-card.time-off-form > .field-help { margin: 0 0 18px; }
 .time-off-form fieldset { display: grid; gap: 16px; border: 0; padding: 0; margin: 0; min-width: 0; }
