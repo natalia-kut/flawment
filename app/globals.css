@@ -1027,7 +1027,8 @@ button:focus-visible, a:focus-visible, summary:focus-visible,
 .admin-contact p { margin: 0 0 8px; font-size: 14px; color: var(--muted); }
 .admin-contact.compact { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
 .admin-contact-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 14px; }
-.admin-contact-list li { display: flex; flex-wrap: wrap; gap: 4px 10px; overflow-wrap: anywhere; }
+/* Baseline: the 13px link and the 14px name sit on one line of text. */
+.admin-contact-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; overflow-wrap: anywhere; }
 
 /*
  * Drop-down lists in the app's look: a rounded panel, options highlighted in the accent.
