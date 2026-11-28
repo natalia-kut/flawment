@@ -10,7 +10,6 @@ export const scopeLabels: Record<ApiScope, string> = {
   CALENDAR: "Calendar feed: your deadlines, project ends and time off",
 };
 
-/** The calendar subscription address for a calendar token. */
 export const calendarFeedUrl = (origin: string, token: string) => `${origin}/api/calendar/${token}.ics`;
 
 export type ApiTokenSummary = {

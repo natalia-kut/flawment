@@ -3,7 +3,6 @@
 import { currentUser, SESSION_ENDED } from "@/lib/auth/session";
 import { markNotificationsRead } from "./data";
 
-/** Marks the given notifications read, or "all" of them. */
 export async function markReadAction(ids: number[] | "all"): Promise<{ error?: string }> {
   const user = await currentUser();
   if (!user) return { error: SESSION_ENDED };

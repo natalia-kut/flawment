@@ -75,7 +75,6 @@ export async function deliverPending(now = new Date(), send: Send = fetch) {
   return { sent, failed };
 }
 
-/** Clears sent and given-up deliveries after a month. */
 export async function pruneDeliveries(now = new Date()) {
   const { count } = await prisma.webhookDelivery.deleteMany({
     where: { created_at: { lt: new Date(now.getTime() - KEEP_DAYS * 86_400_000) }, OR: [{ sent_at: { not: null } }, { attempts: { gte: MAX_ATTEMPTS } }] },
@@ -98,6 +97,6 @@ export function deliverSoon() {
       }
     });
   } catch {
-    // Not in a request: the cron sends it.
+    // Outside a request, see above.
   }
 }

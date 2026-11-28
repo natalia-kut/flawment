@@ -13,7 +13,6 @@ import { formatShortDay, workspaceToday } from "@/lib/time-off/dates";
 
 const day = (iso: string) => formatShortDay(workspaceToday(new Date(iso)));
 
-/** Where to get a webhook address in each service. */
 const howTo = {
   SLACK: "Create a Slack app with Incoming Webhooks, add it to a channel, and copy the webhook URL.",
   DISCORD: "In the channel's settings, open Integrations, then Webhooks, create one and copy its URL.",
@@ -127,7 +126,6 @@ export default function ProjectWebhooks({ projectId }: { projectId: number }) {
     {error && <p className="form-error" role="alert">{error}</p>}
     {hooks === null && !error && <p className="muted-value">Loading channels…</p>}
 
-    {/* Nothing connected yet: what each service needs, and one way in. */}
     {hooks?.length === 0 && !adding && <div className="webhook-empty">
       {(["SLACK", "DISCORD"] as const).map((service) => <div key={service} className="webhook-service">
         <ChannelIcon kind={service} size={44} />

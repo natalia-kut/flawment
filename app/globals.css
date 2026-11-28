@@ -542,7 +542,6 @@ input[type=date]::-webkit-calendar-picker-indicator:hover { background-color: va
   .sidebar, .sidebar-toggle svg { transition: none; }
 }
 
-/* Hidden on screen, still read by screen readers. */
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -600,7 +599,6 @@ input[type=date]::-webkit-calendar-picker-indicator:hover { background-color: va
 .event-chip:has(input:checked) .event-check { display: block; }
 .event-chip:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 .event-chips:disabled .event-chip { cursor: wait; opacity: .7; }
-/* No channel yet: one tile per service. */
 .webhook-empty { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 14px; }
 .webhook-service { display: flex; align-items: flex-start; gap: 14px; padding: 16px; border: 1px solid var(--border); border-radius: 12px; }
 .webhook-service p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }

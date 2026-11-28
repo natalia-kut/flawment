@@ -1,4 +1,3 @@
-/* The files on a task's page, as tiles. */
 .card { outline: 2px dashed transparent; outline-offset: -8px; transition: outline-color 140ms ease, background-color 140ms ease; }
 .card[data-dropping] { background: var(--accent-soft); outline-color: var(--accent-border); }
 .heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: .8rem; }

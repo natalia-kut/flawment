@@ -47,7 +47,6 @@ export async function notify(tx: Tx, input: NotificationInput) {
   return count;
 }
 
-/** The channel message for a task or project event, as it reads at this moment. */
 async function toChannels(tx: Tx, { type, actorId, subjectId, taskId, projectId, status }: NotificationInput) {
   const task = taskId ? await tx.task.findUnique({ where: { id: taskId }, select: { title: true, project_id: true } }) : null;
   const where = task?.project_id ?? projectId;

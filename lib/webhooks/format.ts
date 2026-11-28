@@ -27,7 +27,6 @@ function discordLine(line: WebhookLine) {
   return [line.who && `**${discordText(line.who)}**`, discordText(line.text), what].filter(Boolean).join(" ");
 }
 
-/** The JSON body Slack's or Discord's incoming webhook expects. */
 export function webhookBody(kind: WebhookKind, message: WebhookMessage) {
   if (kind === "SLACK") {
     return {
