@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { saveTemplate } from "@/lib/documents/actions";
+import { saveTemplateFor } from "@/lib/documents/service";
 import { builtInTemplates } from "@/lib/documents/built-in-templates";
 import { getDocumentProjects, getDocumentTemplates } from "@/lib/documents/data";
 import { documentMarkdown } from "@/lib/documents/markdown";
@@ -263,7 +263,7 @@ export const saveTemplateTool = defineTool({
   async run(args, context) {
     const prepared = await prepareTemplate(args, context);
     if (!prepared.ok) return prepared;
-    const result = await saveTemplate(prepared.value.templateId, prepared.value, prepared.value.projectId);
+    const result = await saveTemplateFor(context.actor!, prepared.value.templateId, prepared.value, prepared.value.projectId);
     if (!result.ok) return result;
     return { ok: true, value: { id: result.value.id, name: result.value.name, blocks: result.value.blocks.length } };
   },
