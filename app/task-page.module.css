@@ -7,6 +7,8 @@
 /* Text that turns into a field when you point at it, as in the task dialog. */
 .title { display: block; width: calc(100% + 1rem + 2px); margin-left: calc(-.5rem - 1px); padding: 0 .5rem; font: inherit; letter-spacing: inherit; color: inherit; background: transparent; border: 1px solid transparent; border-radius: .5rem; resize: none; field-sizing: content; transition: border-color 140ms ease, background-color 140ms ease; }
 .title { margin-block: -1px; overflow-wrap: anywhere; }
+/* The field grows with its text, so a scrollbar only shows when a letter's tail runs a pixel past the line. */
+@supports (field-sizing: content) { .title { overflow: hidden; } }
 .title:hover { border-color: var(--border-strong); }
 .title:focus { outline: none; background: #fff; border-color: var(--accent-border); }
 
