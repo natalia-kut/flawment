@@ -166,7 +166,7 @@ export const getTemplateFormat = defineTool({
     "filters and limits, with a built-in template as an example. Call this before designing a template.",
   status: "Checking the blueprints…",
   input: z.object({}),
-  async run() {
+  async run(_, { client }) {
     return {
       ok: true,
       value: {
@@ -196,7 +196,9 @@ export const getTemplateFormat = defineTool({
         example: builtInTemplates[0],
         // Last, so smaller models still have it in mind when they reply.
         reminder:
-          "Nothing is saved yet. Show the template with propose_template; the user saves it from there. " +
+          (client === "mcp"
+            ? "Nothing is saved yet, and MCP cannot save templates: give the user the template to add in Flawment, on the Documents page or by asking Flawiusz. "
+            : "Nothing is saved yet. Show the template with propose_template; the user saves it from there. ") +
           "{{variables}} and block types are for template blocks only, never for replies. " +
           "The header already shows the project name, owner, dates and generation date; start with the content.",
       },

@@ -66,6 +66,11 @@ test("an MCP client reads what the token's owner may see, and nothing else", asy
     const mine = callResult((await rpc(token, "tools/call", { name: "list_tasks", arguments: { mine: true } })).body);
     assert.deepEqual(mine.value.tasks.map((item: { id: number }) => item.id), [project.tasks[0].id]);
 
+    // The template format does not send an MCP client to the chat's own tools.
+    const format = (await rpc(token, "tools/call", { name: "get_template_format", arguments: {} })).body.result.content[0].text as string;
+    assert.equal(format.includes("propose_template"), false);
+    assert.match(format, /MCP cannot save templates/);
+
     // A document from a built-in template, with the project's own data.
     const templates = callResult((await rpc(token, "tools/call", { name: "list_templates", arguments: {} })).body);
     assert.ok(templates.value.some((template: { id: string }) => template.id === "builtin-status-report"));

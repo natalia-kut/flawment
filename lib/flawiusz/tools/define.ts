@@ -5,8 +5,9 @@ import type { Actor } from "@/lib/rbac";
 export type ToolResult<Value = unknown> = { ok: true; value: Value } | { ok: false; error: string };
 
 // The project the user picked with the buttons in this chat: an id, null for
-// all projects, or undefined when they have not picked one.
-export type ToolContext = { chosenProjectId: number | null | undefined; actor?: Actor };
+// all projects, or undefined when they have not picked one. `client` is "mcp"
+// when an MCP client calls, which has none of the chat's own tools.
+export type ToolContext = { chosenProjectId: number | null | undefined; actor?: Actor; client?: "mcp" };
 
 // What a successful call changes in the chat besides the streamed text.
 export type ToolOutcome = {

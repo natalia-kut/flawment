@@ -29,7 +29,7 @@ export function createMcpServer(actor: Actor) {
       inputSchema: tool.input,
       annotations: { readOnlyHint: true, openWorldHint: false },
     }, async (args) => {
-      const result = await runTool(tool.name, args, { actor, chosenProjectId: undefined });
+      const result = await runTool(tool.name, args, { actor, chosenProjectId: undefined, client: "mcp" });
       return result.ok
         ? { content: [{ type: "text", text: JSON.stringify(result.value) }] }
         : { content: [{ type: "text", text: result.error }], isError: true };
