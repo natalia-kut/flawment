@@ -5,15 +5,14 @@ import type { ApiScope } from "@/src/generated/prisma/enums";
 export const MAX_TOKENS = 10;
 export const MAX_TOKEN_NAME = 60;
 export const TOKEN_LIFETIMES = [30, 90, 365] as const;
+/** What each scope lets a token do, as the profile's chips name it. */
 export const scopeLabels: Record<ApiScope, string> = {
-  MCP_READ: "AI assistants (MCP): read projects, tasks and documents",
-  MCP_WRITE: "AI assistants (MCP): read, and also add tasks, change statuses, comment and save templates",
-  CALENDAR: "Calendar feed: your deadlines, project ends and time off",
+  MCP_READ: "Read projects, tasks and documents",
+  MCP_WRITE: "Make changes",
+  CALENDAR: "Calendar feed",
 };
 
 export const calendarFeedUrl = (origin: string, token: string) => `${origin}/api/calendar/${token}.ics`;
-/** How a token's uses read in the list. */
-export const scopeShortLabels: Record<ApiScope, string> = { MCP_READ: "MCP, read", MCP_WRITE: "MCP, read and write", CALENDAR: "Calendar" };
 export const mcpUrl = (origin: string) => `${origin}/api/mcp`;
 export const claudeCodeCommand = (origin: string, token: string) =>
   `claude mcp add --transport http flawment ${mcpUrl(origin)} --header "Authorization: Bearer ${token}"`;
