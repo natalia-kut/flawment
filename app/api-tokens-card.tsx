@@ -6,10 +6,10 @@ import { calendarFeedUrl, claudeCodeCommand, MAX_TOKEN_NAME, mcpUrl, scopeLabels
 import { useConfirm } from "@/components/ui/confirm";
 import { OFFLINE, reach } from "@/components/ui/offline";
 import { submitInPlace } from "@/components/ui/submit-in-place";
-import { formatShortDay, workspaceToday } from "@/lib/time-off/dates";
+import { formatShortDay, workspaceDay } from "@/lib/time-off/dates";
 import type { ApiScope } from "@/src/generated/prisma/enums";
 
-const day = (iso: string) => formatShortDay(workspaceToday(new Date(iso)));
+const day = (iso: string) => formatShortDay(workspaceDay(new Date(iso)));
 
 /**
  * Access tokens on My profile: for an AI assistant (MCP) or a calendar app to act
