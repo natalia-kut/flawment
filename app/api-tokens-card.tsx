@@ -2,7 +2,7 @@
 
 import { startTransition, useActionState, useState } from "react";
 import { createApiTokenAction, deleteApiTokenAction, type ApiTokenState } from "@/lib/auth/actions";
-import { calendarFeedUrl, claudeCodeCommand, MAX_TOKEN_NAME, mcpUrl, scopeLabels, TOKEN_LIFETIMES, type ApiTokenSummary } from "@/lib/auth/api-token-limits";
+import { calendarFeedUrl, claudeCodeCommand, MAX_TOKEN_NAME, mcpUrl, scopeLabels, scopeShortLabels, TOKEN_LIFETIMES, type ApiTokenSummary } from "@/lib/auth/api-token-limits";
 import { useConfirm } from "@/components/ui/confirm";
 import { OFFLINE, reach } from "@/components/ui/offline";
 import { submitInPlace } from "@/components/ui/submit-in-place";
@@ -99,7 +99,7 @@ export default function ApiTokensCard({ tokens }: { tokens: ApiTokenSummary[] })
           <div>
             <strong>{token.name}</strong> <code>{token.prefix}…</code>
             <small>
-              {token.scopes.map((scope) => scope === "MCP_READ" ? "MCP" : "Calendar").join(", ")}
+              {scopeShortLabels[token.scopes.includes("MCP_WRITE") ? "MCP_WRITE" : token.scopes[0]]}
               {" · "}{new Date(token.expiresAt) <= new Date() ? "Expired" : `Expires ${day(token.expiresAt)}`}
               {" · "}{token.lastUsedAt ? `Last used ${day(token.lastUsedAt)}` : "Never used"}
             </small>
