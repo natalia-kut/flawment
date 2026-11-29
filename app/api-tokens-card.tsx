@@ -2,7 +2,7 @@
 
 import { startTransition, useActionState, useState } from "react";
 import { createApiTokenAction, deleteApiTokenAction, type ApiTokenState } from "@/lib/auth/actions";
-import { calendarFeedUrl, MAX_TOKEN_NAME, scopeLabels, TOKEN_LIFETIMES, type ApiTokenSummary } from "@/lib/auth/api-token-limits";
+import { calendarFeedUrl, claudeCodeCommand, MAX_TOKEN_NAME, mcpUrl, scopeLabels, TOKEN_LIFETIMES, type ApiTokenSummary } from "@/lib/auth/api-token-limits";
 import { useConfirm } from "@/components/ui/confirm";
 import { OFFLINE, reach } from "@/components/ui/offline";
 import { submitInPlace } from "@/components/ui/submit-in-place";
@@ -36,7 +36,8 @@ export default function ApiTokensCard({ tokens }: { tokens: ApiTokenSummary[] })
   }
 
   // Only after a token was made in this browser, so window is there.
-  const shown = state.token && (state.calendar ? calendarFeedUrl(window.location.origin, state.token) : state.token);
+  const origin = state.token ? window.location.origin : "";
+  const shown = state.token && (state.calendar ? calendarFeedUrl(origin, state.token) : claudeCodeCommand(origin, state.token));
 
   async function copy(value: string) {
     try {
@@ -56,11 +57,14 @@ export default function ApiTokensCard({ tokens }: { tokens: ApiTokenSummary[] })
     {shown && !creating && <div className="api-token-new" role="status">
       <p>{state.calendar
         ? "Copy your calendar link now: it will not be shown again. In your calendar app, add a calendar from a URL and paste it."
-        : "Copy your new token now: it will not be shown again."}</p>
+        : "Copy this now: the token in it will not be shown again. In a terminal, it adds Flawment to Claude Code."}</p>
       <div className="api-token-value">
         <code>{shown}</code>
         <button type="button" className="secondary-button" onClick={() => copy(shown)}>{copied ? "Copied" : "Copy"}</button>
       </div>
+      {!state.calendar && <p className="muted-value api-token-warning">
+        Other MCP clients (Cursor, VS Code) need the address <code>{mcpUrl(origin)}</code> and the header <code>Authorization: Bearer</code> with the token.
+      </p>}
       {/* Google and Outlook on the web fetch the feed from their own servers, which cannot reach this computer. */}
       {state.calendar && /^(localhost|127\.|\[::1\])/.test(window.location.hostname) && <p className="muted-value api-token-warning">
         This link points to this computer, so online calendars such as Google Calendar cannot reach it. Use a calendar app on this computer, or a deployed Flawment.
