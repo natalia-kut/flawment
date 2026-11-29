@@ -1,7 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { plainText } from "@/lib/rich-text/markdown";
-import { requireUser } from "@/lib/auth/session";
-import { visibleProjects } from "@/lib/rbac";
+import { visibleProjects, type Actor } from "@/lib/rbac";
 import { relevantAbsences, toRanges, upcomingRanges } from "@/lib/time-off/availability";
 import { addDays, workspaceDay, workspaceToday } from "@/lib/time-off/dates";
 import { MAX_ACTIVITY_DAYS } from "./activity";
@@ -30,12 +29,12 @@ function toDay(date: Date) {
   return date.toISOString().slice(0, 10);
 }
 
-export async function getDocumentProjects(): Promise<DocumentProject[]> {
-  const user = await requireUser();
+/** The projects the user sees, with everything documents draw on; `projectId` narrows it to one. */
+export async function getDocumentProjects(user: Actor, projectId?: number): Promise<DocumentProject[]> {
   const today = workspaceToday();
   const visiblePerson = (person: PersonRecord) => toPerson(person, user.role === "SUPER_ADMIN");
   const projects = await prisma.project.findMany({
-    where: visibleProjects(user),
+    where: { ...visibleProjects(user), ...(projectId ? { id: projectId } : {}) },
     orderBy: [{ start_date: "desc" }, { id: "asc" }],
     include: {
       owner: { select: personSelect },
@@ -117,8 +116,7 @@ export function toCustomTemplate(record: {
   };
 }
 
-export async function getDocumentTemplates(): Promise<DocumentTemplate[]> {
-  const user = await requireUser();
+export async function getDocumentTemplates(user: Actor): Promise<DocumentTemplate[]> {
   const custom = await prisma.documentTemplate.findMany({
     where: user.role === "SUPER_ADMIN" ? {} : { owner_id: user.id }, orderBy: { created_at: "asc" },
     include: { owner: { select: { id: true, first_name: true, last_name: true } } },

@@ -7,7 +7,10 @@ import { flawiuszTools, runTool } from "@/lib/flawiusz/tools/tool-list";
  * buttons or cards in the chat (`show`). A tool reaches MCP only by being named
  * here, never by being added to Flawiusz.
  */
-export const mcpToolNames = ["get_current_date", "list_projects", "get_project", "list_tasks", "get_task"] as const;
+export const mcpToolNames = [
+  "get_current_date", "list_projects", "get_project", "list_tasks", "get_task",
+  "get_template_format", "list_templates", "render_document",
+] as const;
 
 export function mcpTools() {
   return mcpToolNames.map((name) => {

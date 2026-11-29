@@ -1,7 +1,9 @@
 import { z } from "zod";
 import { saveTemplate } from "@/lib/documents/actions";
 import { builtInTemplates } from "@/lib/documents/built-in-templates";
-import { getDocumentTemplates } from "@/lib/documents/data";
+import { getDocumentProjects, getDocumentTemplates } from "@/lib/documents/data";
+import { documentMarkdown } from "@/lib/documents/markdown";
+import { workspaceToday } from "@/lib/time-off/dates";
 import { projectList } from "./projects";
 import {
   assignmentFilterOptions,
@@ -20,6 +22,7 @@ import {
 } from "@/lib/documents/template-schema";
 import { taskPriorities, taskStatuses } from "@/lib/documents/types";
 import { defineTool, type ToolContext } from "./define";
+import { recordId } from "./inputs";
 
 function keys<T extends readonly { key: string }[]>(options: T) {
   return options.map((option) => option.key) as [T[number]["key"], ...T[number]["key"][]];
@@ -119,7 +122,7 @@ async function prepareTemplate(
 ) {
   if (!actor) return { ok: false as const, error: "Sign in first." };
   const existing = template_id
-    ? (await getDocumentTemplates()).find((template) => template.id === template_id && !template.isBuiltIn)
+    ? (await getDocumentTemplates(actor)).find((template) => template.id === template_id && !template.isBuiltIn)
     : undefined;
   if (template_id && !existing) return { ok: false as const, error: `There is no custom template ${template_id}.` };
 
@@ -206,8 +209,30 @@ export const listTemplates = defineTool({
   description: "Lists built-in and saved custom templates with their blocks.",
   status: "Rummaging through the templates…",
   input: z.object({}),
-  async run() {
-    return { ok: true, value: await getDocumentTemplates() };
+  async run(_, { actor }) {
+    if (!actor) return { ok: false, error: "Sign in first." };
+    return { ok: true, value: await getDocumentTemplates(actor) };
+  },
+});
+
+export const renderDocument = defineTool({
+  name: "render_document",
+  description:
+    "Writes a document from a template and a project's live data, as Markdown: the same sections and figures as " +
+    "the Documents page, with charts summarised in words. Use list_templates for template ids and list_projects " +
+    "for project ids.",
+  status: "Writing the document…",
+  input: z.object({ template_id: z.string().trim().min(1).max(100), project_id: recordId }),
+  async run({ template_id, project_id }, { actor }) {
+    if (!actor) return { ok: false, error: "Sign in first." };
+    const template = (await getDocumentTemplates(actor)).find((item) => item.id === template_id);
+    if (!template) return { ok: false, error: `There is no template ${template_id}; use an id from list_templates.` };
+    if (template.projectId !== null && template.projectId !== project_id) {
+      return { ok: false, error: `Template ${template_id} belongs to project ${template.projectId}.` };
+    }
+    const [project] = await getDocumentProjects(actor, project_id);
+    if (!project) return { ok: false, error: `There is no project ${project_id}; use an id from list_projects.` };
+    return { ok: true, value: documentMarkdown(template, project, workspaceToday()) };
   },
 });
 

@@ -51,7 +51,9 @@ test("an MCP client reads what the token's owner may see, and nothing else", asy
     const listed = await rpc(token, "tools/list");
     assert.equal(listed.status, 200);
     const tools = listed.body.result.tools as { name: string; annotations: { readOnlyHint: boolean } }[];
-    assert.deepEqual(tools.map((tool) => tool.name), ["get_current_date", "list_projects", "get_project", "list_tasks", "get_task"]);
+    assert.deepEqual(tools.map((tool) => tool.name), [
+      "get_current_date", "list_projects", "get_project", "list_tasks", "get_task", "get_template_format", "list_templates", "render_document",
+    ]);
     assert.ok(tools.every((tool) => tool.annotations.readOnlyHint));
 
     const projects = callResult((await rpc(token, "tools/call", { name: "list_projects", arguments: {} })).body);
@@ -64,6 +66,15 @@ test("an MCP client reads what the token's owner may see, and nothing else", asy
     const mine = callResult((await rpc(token, "tools/call", { name: "list_tasks", arguments: { mine: true } })).body);
     assert.deepEqual(mine.value.tasks.map((item: { id: number }) => item.id), [project.tasks[0].id]);
 
+    // A document from a built-in template, with the project's own data.
+    const templates = callResult((await rpc(token, "tools/call", { name: "list_templates", arguments: {} })).body);
+    assert.ok(templates.value.some((template: { id: string }) => template.id === "builtin-status-report"));
+    const document = (await rpc(token, "tools/call", { name: "render_document", arguments: { template_id: "builtin-status-report", project_id: project.id } })).body.result;
+    assert.equal(document.isError ?? false, false);
+    const markdown = JSON.parse(document.content[0].text) as string;
+    assert.ok(markdown.startsWith(`# ${prefix} site`));
+    assert.match(markdown, /Owner: Olga Mcp/);
+
     // Someone outside the project sees neither the project nor its task.
     const other = await tokenFor(outsider.id, "MCP_READ");
     const theirs = callResult((await rpc(other, "tools/call", { name: "list_projects", arguments: {} })).body);
@@ -73,6 +84,7 @@ test("an MCP client reads what the token's owner may see, and nothing else", asy
       return Boolean(body.error || body.result?.isError);
     };
     assert.ok(await refused(other, "get_task", { task_id: project.tasks[0].id }));
+    assert.ok(await refused(other, "render_document", { template_id: "builtin-status-report", project_id: project.id }));
 
     // Chat-only tools are not there, and arguments are checked.
     assert.ok(await refused(token, "ask_project", {}));

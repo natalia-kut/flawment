@@ -1,7 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
-import { currentUser, SESSION_ENDED } from "@/lib/auth/session";
+import { currentUser, requireUser, SESSION_ENDED } from "@/lib/auth/session";
 import { visibleProjects, type Actor } from "@/lib/rbac";
 import type { Prisma } from "@/src/generated/prisma/client";
 import { getDocumentProjects, toCustomTemplate } from "./data";
@@ -141,5 +141,5 @@ export async function deleteTemplate(templateId: string): Promise<ActionResult<n
 }
 
 export async function getPreviewData(): Promise<{ projects: DocumentProject[]; today: string }> {
-  return { projects: await getDocumentProjects(), today: workspaceToday() };
+  return { projects: await getDocumentProjects(await requireUser()), today: workspaceToday() };
 }
