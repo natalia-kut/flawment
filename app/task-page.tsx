@@ -8,7 +8,7 @@ import type { TaskDetails } from "@/lib/tasks/details";
 import { changeTaskStatusAction, patchTaskAction } from "@/lib/tasks/actions";
 import { formatTaskDeadline, taskPriorityLabels, taskStatusLabels } from "@/lib/tasks/labels";
 import { isTaskOverdue } from "@/lib/tasks/board";
-import { MAX_DESCRIPTION_LENGTH } from "@/lib/tasks/limits";
+import { MAX_DESCRIPTION_LENGTH, MIN_DEADLINE } from "@/lib/tasks/limits";
 import { normalizeNewlines, toggleTask } from "@/lib/rich-text/markdown";
 import RichText from "@/components/rich-text/rich-text";
 import { EditableRichText, LazyRichTextEditor } from "@/components/rich-text/rich-text-field";
@@ -21,6 +21,7 @@ import TaskFiles from "./task-files";
 import UserAvatar from "./user-avatar";
 import { PersonButton } from "./people-context";
 import styles from "./task-page.module.css";
+import { useLeaveGuard } from "@/components/ui/unsaved";
 
 type Task = WorkspaceProject["tasks"][number];
 type Values = {
@@ -67,11 +68,13 @@ function Fact({ label, note, editable, children }: { label: string; note?: React
  */
 function DeadlineInput({ value, onSave }: { value: string; onSave: (value: string) => void }) {
   const [draft, setDraft] = useState<string | null>(null);
+  // Cleared, or a date from 2000 on: a half-typed year ("0026") is dropped rather than saved.
+  const acceptable = (day: string) => day === "" || day >= MIN_DEADLINE;
   function commit() {
-    if (draft !== null && draft !== value) onSave(draft);
+    if (draft !== null && draft !== value && acceptable(draft)) onSave(draft);
     setDraft(null);
   }
-  const ready = draft !== null && draft !== value && draft >= "2000";
+  const ready = draft !== null && draft !== value && draft !== "" && acceptable(draft);
   useEffect(() => {
     if (!ready) return;
     const timer = setTimeout(() => { onSave(draft!); setDraft(null); }, DEADLINE_DELAY_MS);
@@ -79,7 +82,7 @@ function DeadlineInput({ value, onSave }: { value: string; onSave: (value: strin
   // Only a change of the draft restarts the wait, not a re-render of the page around it.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draft, ready]);
-  return <input type="date" value={draft ?? value} max="9999-12-31"
+  return <input type="date" value={draft ?? value} min={MIN_DEADLINE} max="9999-12-31"
     onChange={(event) => setDraft(event.target.value)} onBlur={commit} />;
 }
 
@@ -101,6 +104,13 @@ export default function TaskPage({ project, task, details, viewer, today }: {
   const [titleDraft, setTitleDraft] = useState<string | null>(null);
   // Not null while the description is being edited.
   const [descriptionDraft, setDescriptionDraft] = useState<string | null>(null);
+  // The description the draft started from, so saving cannot silently replace a colleague's newer text.
+  // Null after a conflict: the person has been told, and saving again keeps their version.
+  const [descriptionBase, setDescriptionBase] = useState<string | null>(null);
+  function editDescription() {
+    setDescriptionDraft(values.description);
+    setDescriptionBase(values.description);
+  }
 
   useEffect(() => {
     if (!justSaved) return;
@@ -113,7 +123,7 @@ export default function TaskPage({ project, task, details, viewer, today }: {
     return () => clearTimeout(timer);
   }, [copied]);
 
-  function run(change: Partial<Values>, action: typeof patchTaskAction, data: FormData, onSuccess?: () => void) {
+  function run(change: Partial<Values>, action: typeof patchTaskAction, data: FormData, onSuccess?: () => void, onConflict?: () => void) {
     data.set("project_id", String(project.id));
     data.set("task_id", String(task.id));
     setError(""); setJustSaved(false);
@@ -121,17 +131,21 @@ export default function TaskPage({ project, task, details, viewer, today }: {
       showChange(change);
       try {
         const result = await action(data);
-        if (result.error) { setError(result.error); router.refresh(); }
+        if (result.error) { setError(result.error); if (result.conflict) onConflict?.(); router.refresh(); }
         else { setJustSaved(true); onSuccess?.(); }
       } catch {
         setError("Could not save the change. Please try again.");
       }
     });
   }
-  function save(key: Exclude<keyof Values, "status">, value: string, onSuccess?: () => void) {
+  /** Saves one field, with the value it is replacing: if someone else changed it meanwhile, the save is refused. */
+  function save(key: Exclude<keyof Values, "status">, value: string, { onSuccess, onConflict, expected = values[key] }: {
+    onSuccess?: () => void; onConflict?: () => void; expected?: string;
+  } = {}) {
     const data = new FormData();
     data.set(key, value);
-    run({ [key]: value }, patchTaskAction, data, onSuccess);
+    data.set("expected_" + key, expected);
+    run({ [key]: value }, patchTaskAction, data, onSuccess, onConflict);
   }
   // The status has its own action: whoever the task is assigned to may move it without editing the rest.
   function saveStatus(status: string, origin: { x: number; y: number }) {
@@ -141,9 +155,12 @@ export default function TaskPage({ project, task, details, viewer, today }: {
     run({ status }, changeTaskStatusAction, data, () => { if (status === "COMPLETED") celebrate("small", origin); });
   }
   function commitTitle() {
-    const title = titleDraft?.trim() ?? "";
+    if (titleDraft === null) return;
+    const title = titleDraft.trim();
     setTitleDraft(null);
-    if (title && title !== values.title) save("title", title);
+    // A blank title is not saved, and says so instead of quietly putting the old one back.
+    if (!title) setError("A task needs a title. The previous one was kept.");
+    else if (title !== values.title) save("title", title);
   }
   async function copyLink() {
     try {
@@ -159,13 +176,26 @@ export default function TaskPage({ project, task, details, viewer, today }: {
   const stage = project.stages.find((item) => String(item.id) === values.stage_id);
   const descriptionDirty = descriptionDraft !== null && descriptionDraft.trim() !== values.description;
   const descriptionTooLong = (descriptionDraft?.length ?? 0) > MAX_DESCRIPTION_LENGTH;
+  // A reload, closing the tab or a link out asks first while the description or the title is unsaved.
+  useLeaveGuard(descriptionDirty || (titleDraft !== null && titleDraft.trim() !== values.title));
   function saveDescription() {
     // The draft stays until it is saved, so a failed save loses nothing.
-    if (descriptionDirty && !descriptionTooLong && !saving) save("description", descriptionDraft.trim(), () => setDescriptionDraft(null));
+    if (!descriptionDirty || descriptionTooLong || saving) return;
+    const sent = descriptionDraft.trim();
+    save("description", sent, {
+      expected: descriptionBase ?? values.description,
+      // Text typed while it was saving stays open in the editor instead of being dropped.
+      onSuccess: () => {
+        setDescriptionDraft((draft) => (draft === null || draft.trim() === sent ? null : draft));
+        setDescriptionBase(sent);
+      },
+      onConflict: () => setDescriptionBase(null),
+    });
   }
   function toggleChecklist(index: number) {
     const description = toggleTask(values.description, index);
-    if (description === null) setDescriptionDraft(values.description);
+    if (description === null) editDescription();
+    // Refused if the text changed meanwhile; the page then shows the new text to tick again.
     else save("description", description);
   }
 
@@ -219,7 +249,7 @@ export default function TaskPage({ project, task, details, viewer, today }: {
               {task.canEdit
                 ? <select value={values.assigned_to} onChange={(event) => save("assigned_to", event.target.value)}>
                   <option value="">Unassigned</option>
-                  {project.members.filter((member) => project.canManageTasks || member.id === project.viewerId || String(member.id) === saved.assigned_to)
+                  {project.members.filter((member) => String(member.id) === saved.assigned_to || (member.assignable && (project.canManageTasks || member.id === project.viewerId)))
                     .map((member) => <option key={member.id} value={member.id}>{member.first_name} {member.last_name}</option>)}
                 </select>
                 : <strong>{task.assigneeName}</strong>}
@@ -269,13 +299,13 @@ export default function TaskPage({ project, task, details, viewer, today }: {
                     ? `${descriptionDraft.length} of ${MAX_DESCRIPTION_LENGTH} characters, formatting included`
                     : "Ctrl + Enter to save"}
                 </span>
-                <button type="button" className="secondary-button" onClick={() => setDescriptionDraft(null)}>Cancel</button>
+                <button type="button" className="secondary-button" onClick={() => { setDescriptionDraft(null); setError(""); }}>Cancel</button>
                 <button type="button" className="primary-button" disabled={saving || !descriptionDirty || descriptionTooLong} onClick={saveDescription}>{saving ? "Saving…" : "Save description"}</button>
               </div>
             </div>
             : task.canEdit
               ? <EditableRichText text={values.description} label="Description" placeholder="Add a description…"
-                onEdit={() => setDescriptionDraft(values.description)} onToggleTask={toggleChecklist} />
+                onEdit={editDescription} onToggleTask={toggleChecklist} />
               : values.description ? <RichText text={values.description} /> : <p className={styles.empty}>No description yet.</p>}
         </section>
         <TaskFiles taskId={task.id} files={details.files} canModerate={project.canManageTasks} />

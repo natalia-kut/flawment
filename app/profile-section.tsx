@@ -3,6 +3,8 @@ import { prisma } from "@/lib/prisma";
 import { absenceSelect, availability, toRanges } from "@/lib/time-off/availability";
 import { workspaceToday } from "@/lib/time-off/dates";
 import { activeStatus, statusSelect } from "@/lib/status/status";
+import { getAdministrators } from "@/lib/people/data";
+import { listApiTokens } from "@/lib/auth/api-tokens";
 import ProfileView from "./profile-view";
 
 const person = { id: true, first_name: true, last_name: true, photo_updated_at: true } as const;
@@ -23,7 +25,9 @@ export default async function ProfileSection() {
     select: { type: true, start_date: true, end_date: true },
   });
   const { absences, birth_date, team, team_lead, job_title, working_hours, status_emoji, status_text, status_expires_at, ...rest } = user;
-  return <ProfileView today={today} user={{
+  const administrators = user.role === "SUPER_ADMIN" ? [] : await getAdministrators();
+  const tokens = await listApiTokens(actor.id);
+  return <ProfileView today={today} administrators={administrators} tokens={tokens} user={{
     ...rest, photoVersion: actor.photoVersion, teamLead: team_lead,
     status: activeStatus({ status_emoji, status_text, status_expires_at }),
     jobTitle: job_title?.name ?? "", workingHours: working_hours ?? "",
@@ -32,10 +36,11 @@ export default async function ProfileSection() {
     availability: availability(toRanges(absences, true), today),
     nextTimeOff: nextTimeOff && { type: nextTimeOff.type, start: nextTimeOff.start_date.toISOString().slice(0, 10), end: nextTimeOff.end_date.toISOString().slice(0, 10) },
     team: team && {
-      name: team.name,
+      id: team.id, name: team.name,
       // "Reports to": the team's leads other than you.
       leads: team.members.filter((m) => m.team_lead && m.id !== actor.id).map(plain),
-      members: team.members.map(plain),
+      // Your teammates: the others, not you.
+      members: team.members.filter((m) => m.id !== actor.id).map(plain),
     },
   }} />;
 }

@@ -453,8 +453,13 @@ input[type=date]::-webkit-calendar-picker-indicator:hover { background-color: va
 .workspace-form :is(input, select, textarea):focus-visible { outline: 3px solid var(--accent-border); outline-offset: 2px; }
 .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .workspace-form button:disabled, .workspace-form fieldset:disabled button, .compact-form fieldset:disabled button { opacity: .55; cursor: wait; }
-.form-error { color: var(--critical); font-size: 14px; }
-.form-success { color: var(--success-strong); font-size: 14px; }
+/* Also inside cards, whose paragraphs are muted (.workspace-card p): an error must look like one. */
+.form-error, .workspace-card p.form-error { color: var(--critical); font-size: 14px; }
+.form-success, .workspace-card p.form-success { color: var(--success-strong); font-size: 14px; }
+/* A field with a problem, and the problem under it (forms outside the sign-in pages). */
+.workspace-form label.invalid input { border-color: var(--critical); }
+.workspace-form label.invalid input:focus-visible { outline-color: var(--critical-border); }
+.field-error { font-size: 12px; font-weight: 500; line-height: 1.35; color: var(--critical); }
 .projects-workspace { min-width: 0; }
 /* White on cream already sets a card apart: no frame on top of it (one level of containers). */
 .workspace-card { background: var(--card); border-radius: 14px; padding: 24px; min-width: 0; }
@@ -537,7 +542,6 @@ input[type=date]::-webkit-calendar-picker-indicator:hover { background-color: va
   .sidebar, .sidebar-toggle svg { transition: none; }
 }
 
-/* Hidden on screen, still read by screen readers. */
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -572,6 +576,69 @@ input[type=date]::-webkit-calendar-picker-indicator:hover { background-color: va
 .account-menu button svg { color: var(--muted); flex-shrink: 0; }
 .account-menu button:hover:not(:disabled), .account-menu button:focus-visible { background: var(--surface-sunken); outline: none; }
 .account-menu-signout { margin: 6px 0 0; }
+
+/* A project's Slack and Discord channels (Integrations tab). */
+.webhooks-intro { margin: 0 0 18px; color: var(--muted); font-size: 13.5px; }
+.channel-icon { display: inline-grid; flex: none; place-items: center; border-radius: 10px; box-shadow: inset 0 0 0 1px #0000000f; }
+.channel-icon.empty { width: 28px; height: 28px; border-radius: 8px; background: var(--surface-sunken); }
+.workspace-form.webhook-form { margin: 0 0 18px; padding: 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-sunken); }
+.webhook-form .muted-value { margin: 0; font-size: 12.5px; }
+.webhook-form-row { display: grid; grid-template-columns: minmax(160px, 1fr) minmax(0, 2.4fr); gap: 12px; }
+.webhook-url-field { position: relative; display: block; }
+.webhook-url-field .channel-icon { position: absolute; top: 50%; left: 9px; transform: translateY(-50%); }
+.webhook-url-field input { padding-left: 46px; }
+/* Events as toggle chips; the checkbox stays, hidden, for forms and keyboards. */
+.event-chips { margin: 0; padding: 0; border: 0; }
+.event-chips legend { margin-bottom: 8px; font-size: 13px; font-weight: 600; }
+.event-chips > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.workspace-form .event-chip, .event-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--muted); cursor: pointer; font-size: 13px; font-weight: 600; transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease; }
+.event-chip input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.event-chip .event-check { display: none; }
+.event-chip:hover { border-color: var(--accent-border); color: var(--foreground); }
+.event-chip:has(input:checked) { border-color: var(--accent-border); background: var(--accent-soft); color: var(--accent-strong); }
+.event-chip:has(input:checked) .event-check { display: block; }
+.event-chip:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.event-chips:disabled .event-chip { cursor: wait; opacity: .7; }
+.webhook-empty { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 14px; }
+.webhook-service { display: flex; align-items: flex-start; gap: 14px; padding: 16px; border: 1px solid var(--border); border-radius: 12px; }
+.webhook-service p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+.webhook-empty .primary-button { grid-column: 1 / -1; justify-self: start; }
+.webhook-list { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.webhook-list > li { display: grid; gap: 14px; padding: 16px 18px; border: 1px solid var(--border); border-radius: 12px; }
+.webhook-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.webhook-title { display: grid; gap: 2px; min-width: 0; }
+.webhook-title strong { font-size: 15px; overflow-wrap: anywhere; }
+.webhook-title > span { color: var(--muted); font-size: 12.5px; }
+.webhook-url-end { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+.delivery-status { display: inline-flex; align-items: center; gap: 6px; max-width: 320px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.delivery-status::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.delivery-status.ok { background: var(--success-soft); color: var(--success-strong); }
+.delivery-status.failed { background: var(--critical-soft); color: var(--critical); }
+.delivery-status.idle { background: var(--surface-sunken); color: var(--muted); }
+.webhook-actions { display: flex; align-items: center; gap: 12px; margin-left: auto; }
+@media (max-width: 720px) {
+  .webhook-form-row, .webhook-empty { grid-template-columns: 1fr; }
+  .webhook-actions { margin-left: 0; }
+}
+
+/* The notification bell at the sidebar foot, and its list. */
+.notification-icon { position: relative; display: inline-flex; }
+.notification-count { margin-left: auto; min-width: 22px; padding: 1px 7px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 11.5px; font-weight: 700; line-height: 1.5; text-align: center; }
+.nav-link.notification-button:hover .notification-count { background: #fff; color: var(--accent-strong); }
+.notification-dot { position: absolute; top: -2px; right: -3px; width: 8px; height: 8px; border: 2px solid var(--sidebar, #2b2119); border-radius: 50%; background: var(--accent); }
+.account-menu.notification-panel { width: 360px; max-height: min(520px, calc(100vh - 24px)); overflow-y: auto; }
+.notification-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 8px 8px 10px; border-bottom: 1px solid var(--border); }
+.notification-head strong { font-size: 14px; }
+.account-menu .notification-head .text-button { display: inline; width: auto; min-height: 0; padding: 0; color: var(--accent-strong); font-size: 12.5px; font-weight: 600; }
+.account-menu .notification-head .text-button:hover { background: none; text-decoration: underline; }
+.notification-empty { margin: 0; padding: 14px 8px 8px; color: var(--muted); font-size: 13.5px; }
+.notification-list { list-style: none; margin: 0; padding: 6px 0 0; }
+.notification-list a { position: relative; display: grid; gap: 2px; padding: 9px 10px 9px 22px; border-radius: 7px; color: var(--foreground); font-size: 13.5px; line-height: 1.4; text-decoration: none; }
+.notification-list a:hover, .notification-list a:focus-visible { background: var(--surface-sunken); outline: none; }
+.notification-list strong { font-weight: 650; overflow-wrap: anywhere; }
+.notification-list small { color: var(--muted); font-size: 12px; }
+.notification-list .unread a::before { content: ""; position: absolute; top: 15px; left: 9px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.notification-list li:not(.unread) a { color: var(--muted); }
 .account-menu-signout button:disabled { opacity: .6; cursor: wait; }
 @media (prefers-reduced-motion: no-preference) {
   .account-menu { transition: opacity 140ms ease, transform 140ms ease, overlay 140ms allow-discrete, display 140ms allow-discrete; opacity: 0; transform: translateY(4px); }
@@ -597,7 +664,6 @@ input[type=date]::-webkit-calendar-picker-indicator:hover { background-color: va
 .icon-button.edit:hover:not(:disabled) { background: var(--accent-soft); color: var(--accent-strong); }
 
 /* ---- My profile ---- */
-.profile-page { max-width: 1180px; }
 /* Photo and name at the top left, skills right under them, contact details down the right. */
 .profile-hero { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(260px, 380px); grid-template-rows: auto 1fr; align-items: center; gap: 34px 28px; margin-bottom: 24px; padding: 28px; }
 .profile-hero-photo { position: relative; display: grid; justify-items: center; }
@@ -675,7 +741,7 @@ input[type=date]::-webkit-calendar-picker-indicator:hover { background-color: va
 /* ---- Time off ---- */
 /* The form sets the row height. `contain: size` stops the list card from adding
    its own height, so it matches the form exactly and its list scrolls inside. */
-.time-off-layout { display: grid; grid-template-columns: minmax(300px, 400px) minmax(0, 1fr); gap: 24px; align-items: stretch; max-width: 1080px; }
+.time-off-layout { display: grid; grid-template-columns: minmax(300px, 400px) minmax(0, 1fr); gap: 24px; align-items: stretch; }
 .workspace-card.time-off-form h2 { margin-bottom: 6px; }
 .workspace-card.time-off-form > .field-help { margin: 0 0 18px; }
 .time-off-form fieldset { display: grid; gap: 16px; border: 0; padding: 0; margin: 0; min-width: 0; }
@@ -886,3 +952,108 @@ a.team-card[data-own] { border-color: var(--accent-border); box-shadow: inset 0 
 .danger-button { display: inline-flex; min-height: 42px; align-items: center; justify-content: center; padding: 0 15px; border: 1px solid transparent; border-radius: 8px; background: var(--critical); color: #fff; cursor: pointer; font-size: 13px; font-weight: 650; transition: background-color 140ms ease; }
 .danger-button:hover:not(:disabled) { background: color-mix(in srgb, var(--critical) 86%, #000); }
 .danger-button:disabled { cursor: wait; opacity: .6; }
+
+/* While another view loads from the server: the old one fades a little, so the click visibly did something. */
+.main-content[data-navigating] { opacity: .6; cursor: progress; transition: opacity 120ms ease 80ms; }
+@media (prefers-reduced-motion: reduce) { .main-content[data-navigating] { transition: none; } }
+
+/* The status dialog lists Save first (so Enter saves); shown as Clear … Cancel, Save. */
+.status-dialog .dialog-actions .status-clear-button { order: -1; }
+.status-dialog .dialog-actions .status-save-button { order: 1; }
+
+/* Long owner emails wrap instead of being cut off at the page edge when printed. */
+.document-footer-owner { min-width: 0; overflow-wrap: anywhere; }
+
+/* Short screens (a phone held sideways, a laptop at 200% zoom): the sidebar scrolls, so the account menu with Sign out stays reachable. */
+@media (min-width: 721px) { .sidebar { overflow-y: auto; } }
+
+/* Phones: the member menu stacks its two controls instead of running off the left edge. */
+@media (max-width: 560px) {
+  .member-controls { flex-direction: column; align-items: stretch; gap: 10px; white-space: normal; }
+}
+/* "Add to team": the select may shrink below its long options, and the button wraps below it. */
+.add-member-form label { min-width: 0; }
+.add-member-form select { min-width: 0; width: 100%; max-width: 100%; }
+
+/* Phones: room at the bottom, so the floating assistant button does not cover the last action. */
+@media (max-width: 720px) { .main-content { padding-bottom: 88px; } }
+
+/* Focus rings at 3:1 or more against the page and cards. The decorative accent border
+   (about 1.8:1) stays for hover and borders; focus uses the strong accent (about 5.5:1). */
+button:focus-visible, a:focus-visible, summary:focus-visible,
+.workspace-form :is(input, select, textarea):focus-visible, .photo-button:focus-within,
+.inline-field:focus-visible, .inline-field-form input:focus-visible, .type-choice:has(input:focus-visible),
+.time-off-scroll:focus-visible, .person-card:focus-visible, .status-input:focus-within, .skill-add-input:focus-visible {
+  outline-color: var(--accent);
+}
+
+/* Values shown as text (an empty field's "Add phone", the task page hint) need 4.5:1:
+   the subtle colour is for placeholders only. */
+.muted-value { color: var(--muted); }
+
+/* Hidden until it gets the keyboard focus: the first stop on every page. */
+.skip-link { position: absolute; top: 8px; left: 8px; z-index: 100; padding: 8px 14px; border-radius: 8px; background: var(--accent); color: #fff; font-weight: 600; transform: translateY(-160%); }
+.skip-link:focus-visible { transform: none; outline-color: var(--foreground); }
+#main-content:focus { outline: none; }
+
+/* My profile: change your password, or sign out your other devices. */
+.workspace-form.password-form { margin-top: 0; }
+.password-form .muted-value { margin: 0; font-size: 12.5px; }
+.password-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.password-card .text-button { padding: 0; font: inherit; font-size: 13px; font-weight: 600; }
+.password-done { margin: 10px 0 0; font-size: 13.5px; color: var(--success-strong); }
+
+/* My profile, Sign-in & security tab: one card under another, each as tall as it needs. */
+.profile-security { display: grid; gap: 24px; align-items: start; }
+
+/* My profile: access tokens for MCP clients and calendar feeds. */
+.workspace-form.api-token-form { margin-top: 0; }
+.api-token-form .muted-value { margin: 0; font-size: 12.5px; }
+.api-token-scopes { display: grid; gap: 6px; margin: 0; padding: 0; border: 0; }
+.api-token-scopes legend { margin-bottom: 6px; font-size: 13px; font-weight: 600; }
+.api-tokens-card .text-button { padding: 0; font: inherit; font-size: 13px; font-weight: 600; }
+.api-tokens-card .text-button.danger-text { color: var(--critical); }
+.api-token-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.api-token-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; }
+.api-token-list small { display: block; margin-top: 2px; color: var(--muted); font-size: 12.5px; }
+.api-token-list code, .api-token-value code { font-size: 12.5px; }
+.api-token-new { margin-bottom: 12px; padding: 10px 14px; border: 1px solid var(--accent-border); border-radius: 8px; background: var(--accent-soft); }
+.api-token-new p { margin: 0 0 8px; font-size: 13.5px; font-weight: 600; }
+.api-token-value { display: flex; align-items: center; gap: 8px; }
+.api-token-value code { flex: 1; min-width: 0; overflow-wrap: anywhere; user-select: all; }
+.api-token-new .api-token-warning { margin: 8px 0 0; font-size: 12.5px; font-weight: 400; }
+
+/* Whom to contact: the administrators, on the Teams page and in My profile. */
+.workspace-card.admin-contact { margin-top: 18px; padding: 18px 22px; }
+.admin-contact h2 { margin: 0 0 6px; font-size: 18px; }
+.admin-contact p { margin: 0 0 8px; font-size: 14px; color: var(--muted); }
+.admin-contact.compact { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+.admin-contact-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 14px; }
+/* Baseline: the 13px link and the 14px name sit on one line of text. */
+.admin-contact-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; overflow-wrap: anywhere; }
+
+/*
+ * Drop-down lists in the app's look: a rounded panel, options highlighted in the accent.
+ * Browsers that cannot style the list (Firefox, Safari for now) keep their own, as before.
+ */
+@supports (appearance: base-select) {
+  select, ::picker(select) { appearance: base-select; }
+  select { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+  /* A thin chevron like the app's other icons, not the browser's filled triangle. */
+  select::picker-icon {
+    content: ""; width: 12px; height: 12px; flex: none; background: var(--muted);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
+    transition: rotate 160ms ease;
+  }
+  select:open::picker-icon { rotate: 180deg; }
+  ::picker(select) {
+    margin-block: 6px; padding: 6px; max-height: min(22rem, 60vh); color: var(--foreground); background: var(--card);
+    border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 18px 40px -18px #39220f59;
+  }
+  select option { gap: 8px; padding: 8px 12px; font: inherit; font-weight: 500; border-radius: 9px; cursor: pointer; transition: background-color 100ms ease; }
+  /* Under the pointer or the keyboard: a lighter tint than the chosen option. */
+  select option:hover, select option:focus-visible { color: var(--accent-strong); background: color-mix(in srgb, var(--accent-soft) 55%, transparent); outline: none; }
+  select option:checked { font-weight: 700; color: var(--accent-strong); background: var(--accent-soft); }
+  select option::checkmark { color: var(--accent); }
+  select option:disabled { color: var(--muted); cursor: default; }
+}

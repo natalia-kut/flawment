@@ -2,7 +2,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { canStartProject } from "@/lib/projects/service";
 import { visibleProjects } from "@/lib/rbac";
-import { addDays, daySpan, workspaceDay } from "@/lib/time-off/dates";
+import { addDays, daySpan, workspaceToday } from "@/lib/time-off/dates";
 import { day, projectPlanSchema, recordId } from "../project-plan-schema";
 import { prepareProjectPlan, ProjectPlanError } from "../project-plan";
 import { defineTool } from "./define";
@@ -65,7 +65,7 @@ export const listTasks = defineTool({
     if (!actor) return { ok: false, error: "Sign in first." };
     if (last_week) {
       if (from || to) return { ok: false, error: "Use either last_week or explicit dates." };
-      const today = workspaceDay(new Date());
+      const today = workspaceToday();
       const monday = addDays(today, -((new Date(today).getUTCDay() + 6) % 7));
       from = addDays(monday, -7);
       to = addDays(monday, -1);

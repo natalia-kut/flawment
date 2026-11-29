@@ -7,6 +7,8 @@ import TaskDetailsDialog from "./task-details-dialog";
 import styles from "./project-stages.module.css";
 import { useConfirmSubmit } from "@/components/ui/confirm";
 import { BinIcon, PencilIcon } from "@/components/ui/icons";
+import { submitInPlace } from "@/components/ui/submit-in-place";
+import { OFFLINE, offlineSafe, reach } from "@/components/ui/offline";
 
 type Stage = WorkspaceProject["stages"][number];
 
@@ -17,11 +19,11 @@ function StageForm({ projectId, stage, close }: { projectId: number; stage?: Sta
     name: stage?.name ?? "", description: stage?.description ?? "", deadline: stage?.deadline ?? "",
   });
   const [state, action, pending] = useActionState(async (previous: StageState, data: FormData) => {
-    const result = await stageAction(previous, data);
+    const result = await reach(() => stageAction(previous, data), { error: OFFLINE });
     if (result.success) close();
     return result;
   }, {});
-  return <form action={action} className="workspace-form">
+  return <form action={action} onSubmit={submitInPlace(action)} className="workspace-form">
     <input type="hidden" name="operation" value={stage ? "update" : "create"} />
     <input type="hidden" name="project_id" value={projectId} />
     {stage && <input type="hidden" name="stage_id" value={stage.id} />}
@@ -37,7 +39,7 @@ function StageForm({ projectId, stage, close }: { projectId: number; stage?: Sta
 }
 
 function DeleteStage({ projectId, stage }: { projectId: number; stage: Stage }) {
-  const [state, action, pending] = useActionState(stageAction, {});
+  const [state, action, pending] = useActionState(offlineSafe(stageAction), {});
   const confirmSubmit = useConfirmSubmit();
   return <form action={action} onSubmit={confirmSubmit({ title: `Delete the “${stage.name}” stage?`, message: "Its tasks are kept, just without a stage.", confirm: "Delete stage" })}>
     <input type="hidden" name="operation" value="delete" />
@@ -50,7 +52,7 @@ function DeleteStage({ projectId, stage }: { projectId: number; stage: Stage }) 
   </form>;
 }
 
-export default function ProjectStages({ project }: { project: WorkspaceProject }) {
+export default function ProjectStages({ project, today }: { project: WorkspaceProject; today: string }) {
   const [editing, setEditing] = useState<number | "new" | null>(null);
   const stage = project.stages.find((item) => item.id === editing);
   return <section className={"workspace-card " + styles.section} aria-labelledby="project-stages-heading">
@@ -64,6 +66,8 @@ export default function ProjectStages({ project }: { project: WorkspaceProject }
           {item.description && <p className={styles.description}>{item.description}</p>}
           <p className={styles.meta}>
             <span>{item.deadline ? "Due " + dueDate.format(new Date(item.deadline + "T00:00:00Z")) : "No deadline"}</span>
+            {/* Past its deadline with work left (or none started): marked, as late tasks are. */}
+            {item.deadline && item.deadline < today && (item.taskCount === 0 || item.doneCount < item.taskCount) && <span className={styles.late}>Overdue</span>}
             <span>{item.doneCount}/{item.taskCount} tasks done</span>
             {item.taskCount > 0 && <span className={styles.progress} aria-hidden="true"><span style={{ width: `${(item.doneCount / item.taskCount) * 100}%` }} /></span>}
           </p>

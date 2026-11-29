@@ -4,9 +4,11 @@ import { useActionState, useState } from "react";
 import PageHeader from "@/components/page-header";
 import { timeOffAction, type TimeOffState } from "@/lib/time-off/actions";
 import { absenceTypeLabels } from "@/lib/time-off/labels";
-import { daySpan, formatRange } from "@/lib/time-off/dates";
+import { addDays, daySpan, formatRange } from "@/lib/time-off/dates";
 import type { AbsenceType } from "@/src/generated/prisma/enums";
 import { useConfirmSubmit } from "@/components/ui/confirm";
+import { submitInPlace } from "@/components/ui/submit-in-place";
+import { OFFLINE, offlineSafe, reach } from "@/components/ui/offline";
 
 type Entry = { id: number; type: AbsenceType; start_date: string; end_date: string; note: string | null };
 
@@ -36,13 +38,13 @@ function AddTimeOff({ today }: { today: string }) {
   const empty = { type: "VACATION" as AbsenceType, start: today, end: today, note: "" };
   const [fields, setFields] = useState(empty);
   const [state, action, pending] = useActionState(async (previous: TimeOffState, data: FormData) => {
-    const result = await timeOffAction(previous, data);
+    const result = await reach(() => timeOffAction(previous, data), { error: OFFLINE });
     if (result.success) setFields(empty);
     return result;
   }, {});
   const days = fields.start && fields.end && fields.end >= fields.start ? daySpan(fields.start, fields.end) : 0;
 
-  return <form action={action} className="workspace-card time-off-form">
+  return <form action={action} onSubmit={submitInPlace(action)} className="workspace-card time-off-form">
     <input type="hidden" name="operation" value="create" />
     <h2>Add time off</h2>
     <p className="field-help">Colleagues see only that you are away. Your team lead also sees the type; your note stays private.</p>
@@ -54,7 +56,7 @@ function AddTimeOff({ today }: { today: string }) {
         </label>)}
       </div>
       <div className="form-row">
-        <label>First day<input name="start_date" type="date" required value={fields.start}
+        <label>First day<input name="start_date" type="date" required min={addDays(today, -30)} value={fields.start}
           onChange={(e) => setFields((f) => ({ ...f, start: e.target.value, end: f.end < e.target.value ? e.target.value : f.end }))} /></label>
         <label>Last day<input name="end_date" type="date" required min={fields.start} value={fields.end}
           onChange={(e) => setFields((f) => ({ ...f, end: e.target.value }))} /></label>
@@ -73,7 +75,7 @@ function AddTimeOff({ today }: { today: string }) {
 }
 
 function TimeOffItem({ entry, today }: { entry: Entry; today: string }) {
-  const [state, action, pending] = useActionState(timeOffAction, {});
+  const [state, action, pending] = useActionState(offlineSafe(timeOffAction), {});
   const confirmSubmit = useConfirmSubmit();
   const days = daySpan(entry.start_date, entry.end_date);
   const now = entry.start_date <= today && entry.end_date >= today;

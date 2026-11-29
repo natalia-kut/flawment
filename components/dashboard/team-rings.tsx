@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import styles from "./dashboard-widgets.module.css";
 import { PersonButton } from "@/app/people-context";
@@ -23,8 +24,10 @@ type Person = { key: string; name: string; open: number; done: number; total: nu
  * Someone away today is dimmed with a moon; a birthday or work anniversary
  * today gets a festive outline. Busiest first; the rings draw in on first show.
  */
-export default function TeamRings({ tasks, currentUserKey, people: details = new Map(), members }: {
+export default function TeamRings({ tasks, currentUserKey, people: details = new Map(), members, moreHref }: {
   tasks: TeamTask[]; currentUserKey: string; people?: Map<string, RingPerson>;
+  /** Where the people beyond the first few are listed. */
+  moreHref?: string;
   /**
    * Show exactly these people (your team), even with no tasks. Their counts
    * come only from projects you can see, so a zero reads "No shared tasks".
@@ -47,9 +50,14 @@ export default function TeamRings({ tasks, currentUserKey, people: details = new
   const sorted = [...people.values()].sort((a, b) => b.open - a.open || a.name.localeCompare(b.name));
 
   if (sorted.length === 0) return <p className={styles.quiet}>Nobody has tasks yet.</p>;
+  // The busiest few, and always you: in a big team you would otherwise drop off your own dashboard.
+  const shown = sorted.slice(0, MAX_PEOPLE);
+  const you = sorted.find((person) => person.key === currentUserKey);
+  if (you && !shown.includes(you)) shown[shown.length - 1] = you;
+  const more = sorted.length - shown.length;
 
   return <ul className={styles.team}>
-      {sorted.slice(0, MAX_PEOPLE).map((person, index) => {
+      {shown.map((person, index) => {
         const share = person.total ? person.done / person.total : 0;
         const initials = person.name.split(/\s+/).map((part) => part.charAt(0)).join("").slice(0, 2);
         const extra = details.get(person.key);
@@ -58,7 +66,8 @@ export default function TeamRings({ tasks, currentUserKey, people: details = new
         const note = [away && `out of office until ${formatShortDay(away.until)}`, festive === "birthday" && "birthday today", festive === "anniversary" && "work anniversary today"].filter(Boolean).join(", ");
         return <li key={person.key} className={styles.member} data-away={away ? true : undefined} data-festive={festive ?? undefined}
           aria-label={`${person.name}: ${person.open} open, ${person.done} of ${person.total} done${person.overdue ? `, ${person.overdue} overdue` : ""}${note ? `; ${note}` : ""}`}>
-          <PersonButton id={Number(person.key)} name={person.name} className={styles.memberLink}>
+          {/* The name starts with what the ring shows ("You"), so voice control can find it. */}
+          <PersonButton id={Number(person.key)} name={person.key === currentUserKey ? `You (${person.name})` : person.name} className={styles.memberLink}>
           <span className={styles.ringWrap}>
           <svg viewBox="0 0 72 72" className={styles.ring} aria-hidden="true">
             {festive && <circle cx="36" cy="36" r="34" className={styles.festiveRing} data-kind={festive} />}
@@ -87,5 +96,8 @@ export default function TeamRings({ tasks, currentUserKey, people: details = new
           {away && <span className={styles.awayNote}>Out until {formatShortDay(away.until)}</span>}
         </li>;
       })}
+      {more > 0 && <li className={styles.member}>
+        {moreHref ? <Link href={moreHref} className={styles.moreRing}>+{more} more</Link> : <span className={styles.moreRing}>+{more} more</span>}
+      </li>}
   </ul>;
 }

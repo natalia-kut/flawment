@@ -1,6 +1,7 @@
-import { prisma } from "@/lib/prisma";
 import type { Actor } from "@/lib/rbac";
 import { findOrCreateJobTitle } from "@/lib/people/service";
+import { serializable } from "@/lib/transaction";
+import { administratorIds, notify } from "@/lib/notifications/notify";
 
 export class TitleRequestError extends Error {}
 
@@ -18,7 +19,7 @@ function recordId(value: FormDataEntryValue | null) {
  */
 export async function mutateTitleRequest(actor: Actor, data: FormData) {
   const operation = String(data.get("operation") ?? "");
-  return prisma.$transaction(async (tx) => {
+  return serializable(async (tx) => {
     if (operation === "request") {
       const userId = recordId(data.get("user_id"));
       const title = clean(data.get("title")), note = clean(data.get("note"));
@@ -35,9 +36,11 @@ export async function mutateTitleRequest(actor: Actor, data: FormData) {
       if (person.job_title?.name.toLowerCase() === title.toLowerCase()) throw new TitleRequestError("This is already their job title.");
       const pending = await tx.jobTitleRequest.findFirst({ where: { user_id: userId, status: "PENDING" }, select: { id: true } });
       const values = { title, note: note || null, requested_by: actor.id, created_at: new Date() };
-      return pending
-        ? tx.jobTitleRequest.update({ where: { id: pending.id }, data: values, select: { id: true } })
-        : tx.jobTitleRequest.create({ data: { ...values, user_id: userId }, select: { id: true } });
+      const saved = pending
+        ? await tx.jobTitleRequest.update({ where: { id: pending.id }, data: values, select: { id: true } })
+        : await tx.jobTitleRequest.create({ data: { ...values, user_id: userId }, select: { id: true } });
+      await notify(tx, { type: "TITLE_REQUEST", recipients: await administratorIds(tx), actorId: actor.id, titleRequestId: saved.id });
+      return saved;
     }
 
     const requestId = recordId(data.get("request_id"));
@@ -45,13 +48,29 @@ export async function mutateTitleRequest(actor: Actor, data: FormData) {
     if (!request || request.status !== "PENDING") throw new TitleRequestError("This request has already been dealt with.");
 
     if (operation === "cancel") {
-      if (request.requested_by !== actor.id) throw new TitleRequestError("You can only withdraw your own requests.");
+      // The person's lead now may withdraw it too: a request does not stay stuck when the lead changes.
+      if (request.requested_by !== actor.id) {
+        const [me, person] = await Promise.all([
+          tx.user.findUnique({ where: { id: actor.id }, select: { team_id: true, team_lead: true } }),
+          tx.user.findUnique({ where: { id: request.user_id }, select: { team_id: true } }),
+        ]);
+        if (!me?.team_lead || me.team_id === null || me.team_id !== person?.team_id) {
+          throw new TitleRequestError("Only the person's team lead can withdraw this request.");
+        }
+      }
       return tx.jobTitleRequest.delete({ where: { id: requestId }, select: { id: true } });
     }
     if (actor.role !== "SUPER_ADMIN") throw new TitleRequestError("Only administrators can approve or decline requests.");
+    // A lead's new suggestion replaces the waiting one in place: decide only what the administrator saw.
+    if (data.has("expected_title") && clean(data.get("expected_title")) !== request.title) {
+      throw new TitleRequestError(`The suggestion changed to “${request.title}” after you opened it. Check it again before deciding.`);
+    }
     const decided = { decided_by: actor.id, decided_at: new Date() };
+    const told = { type: "TITLE_DECIDED", recipients: [request.requested_by], actorId: actor.id, titleRequestId: requestId } as const;
     if (operation === "decline") {
-      return tx.jobTitleRequest.update({ where: { id: requestId }, data: { status: "DECLINED", ...decided }, select: { id: true } });
+      const declined = await tx.jobTitleRequest.update({ where: { id: requestId }, data: { status: "DECLINED", ...decided }, select: { id: true } });
+      await notify(tx, told);
+      return declined;
     }
     if (operation !== "approve") throw new TitleRequestError("Unknown request operation.");
     // The suggested name joins the list when it is new; a title that cannot lead ends a lead role.
@@ -60,6 +79,8 @@ export async function mutateTitleRequest(actor: Actor, data: FormData) {
       where: { id: request.user_id },
       data: { job_title_id: jobTitle.id, ...(jobTitle.can_lead ? {} : { team_lead: false }) },
     });
-    return tx.jobTitleRequest.update({ where: { id: requestId }, data: { status: "APPROVED", ...decided }, select: { id: true } });
-  }, { isolationLevel: "Serializable" });
+    const approved = await tx.jobTitleRequest.update({ where: { id: requestId }, data: { status: "APPROVED", ...decided }, select: { id: true } });
+    await notify(tx, told);
+    return approved;
+  });
 }

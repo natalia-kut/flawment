@@ -1,4 +1,6 @@
 import type { MemberSort, TaskFilter, TaskSort, VariableKey } from "./template-schema";
+import { formatShortDay } from "@/lib/time-off/dates";
+import { sharePercent } from "@/lib/percent";
 import {
   projectRoleLabels,
   projectStatusLabels,
@@ -38,12 +40,8 @@ export function formatDay(day: string | null) {
   return day ? dateFormatter.format(toUtc(day)) : "—";
 }
 
-const shortDayFormatter = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
-
-/** "3 Dec", for sentences about the near future. */
-export function formatShortDay(day: string) {
-  return shortDayFormatter.format(toUtc(day));
-}
+// "3 Dec" this year, "3 Dec 2027" in any other, for sentences.
+export { formatShortDay };
 
 export function plural(count: number, word: string) {
   return `${count} ${word}${count === 1 ? "" : "s"}`;
@@ -89,8 +87,8 @@ function scheduleHealth(project: DocumentProject, today: string, progress: numbe
   if (project.status !== "IN_PROGRESS" && project.status !== "TO_DO") return projectStatusLabels[project.status];
   if (today < project.startDate) return "Not started";
 
-  const openTasks = project.tasks.filter(isOpen).length;
-  if (project.endDate && today > project.endDate && openTasks > 0) return "Past deadline";
+  // Past its end and still running is past the deadline, open tasks or not (the insights say the same).
+  if (project.endDate && today > project.endDate) return "Past deadline";
   if (overdue > 0 || (elapsed !== null && progress < elapsed - BEHIND_POINTS)) return "At risk";
   return "On track";
 }
@@ -99,7 +97,7 @@ function scheduleHealth(project: DocumentProject, today: string, progress: numbe
 export function projectPace(project: DocumentProject, today: string) {
   const completed = project.tasks.filter((task) => task.status === "COMPLETED").length;
   const counted = project.tasks.filter((task) => task.status !== "CANCELLED").length;
-  const progress = counted > 0 ? Math.round((completed / counted) * 100) : 0;
+  const progress = sharePercent(completed, counted);
 
   let elapsed: number | null = null;
   if (project.endDate) {
@@ -120,7 +118,8 @@ export function buildVariables(project: DocumentProject, today: string): Record<
   let duration = "No end date";
   let remaining = "No end date";
   if (project.endDate) {
-    duration = plural(Math.max(daysBetween(project.startDate, project.endDate), 1), "day");
+    // Both ends count: a project from 10 to 11 Nov takes 2 days.
+    duration = plural(Math.max(daysBetween(project.startDate, project.endDate) + 1, 1), "day");
 
     const left = daysBetween(today, project.endDate);
     remaining = left > 0 ? `${plural(left, "day")} left` : left === 0 ? "ends today" : `ended ${plural(-left, "day")} ago`;

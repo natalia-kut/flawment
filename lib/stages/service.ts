@@ -1,5 +1,7 @@
-import { prisma } from "@/lib/prisma";
 import { can, type Actor } from "@/lib/rbac";
+import { serializable } from "@/lib/transaction";
+import { normalizeNewlines } from "@/lib/rich-text/markdown";
+import { cleanLine } from "@/lib/text";
 
 export class StageError extends Error {}
 const text = (data: FormData, key: string) => String(data.get(key) ?? "").trim();
@@ -14,8 +16,9 @@ export async function mutateStage(actor: Actor, data: FormData) {
   const operation = text(data, "operation");
   if (!["create", "update", "delete"].includes(operation)) throw new StageError("Unknown stage operation.");
   const stageId = operation === "create" ? null : id(text(data, "stage_id"));
-  const name = text(data, "name");
-  const description = text(data, "description");
+  const name = cleanLine(text(data, "name"));
+  // Forms send line breaks as \r\n; counted as one, as the browser does.
+  const description = normalizeNewlines(text(data, "description"));
   const deadline = text(data, "deadline");
   if (operation !== "delete") {
     if (!name || name.length > 120) throw new StageError("Enter a stage name between 1 and 120 characters.");
@@ -25,7 +28,7 @@ export async function mutateStage(actor: Actor, data: FormData) {
       throw new StageError("Enter a valid deadline.");
     }
   }
-  return prisma.$transaction(async (tx) => {
+  return serializable(async (tx) => {
     const project = await tx.project.findUnique({ where: { id: projectId }, include: { memberships: true } });
     const role = project?.memberships.find((member) => member.user_id === actor.id)?.role ?? null;
     if (!project || !can(role, "project:update", actor.role)) throw new StageError("You do not have permission to manage stages in this project.");
@@ -36,13 +39,16 @@ export async function mutateStage(actor: Actor, data: FormData) {
       // The foreign key clears task.stage_id and preserves the tasks.
       return tx.projectStage.delete({ where: { id: stageId!, project_id: projectId } });
     }
-    const duplicate = await tx.projectStage.findFirst({
-      where: { project_id: projectId, name: { equals: name, mode: "insensitive" }, ...(stageId ? { id: { not: stageId } } : {}) },
+    // Compared here rather than with `mode: "insensitive"`, an ILIKE in which
+    // `_` and `%` are wildcards ("A_1" would clash with "AB1").
+    const others = await tx.projectStage.findMany({
+      where: { project_id: projectId, ...(stageId ? { id: { not: stageId } } : {}) }, select: { name: true },
     });
-    if (duplicate) throw new StageError("A stage with this name already exists in this project.");
+    const key = name.toLocaleLowerCase("pl");
+    if (others.some((stage) => stage.name.toLocaleLowerCase("pl") === key)) throw new StageError("A stage with this name already exists in this project.");
     const values = { name, description: description || null, deadline: deadline ? new Date(deadline) : null };
     return stageId === null
       ? tx.projectStage.create({ data: { ...values, project_id: projectId } })
       : tx.projectStage.update({ where: { id: stageId, project_id: projectId }, data: values });
-  }, { isolationLevel: "Serializable" });
+  });
 }

@@ -2,7 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { plainText } from "@/lib/rich-text/markdown";
 import { requireUser } from "@/lib/auth/session";
 import { visibleProjects } from "@/lib/rbac";
-import { mergeRanges, relevantAbsences, toRanges } from "@/lib/time-off/availability";
+import { relevantAbsences, toRanges, upcomingRanges } from "@/lib/time-off/availability";
 import { addDays, workspaceDay, workspaceToday } from "@/lib/time-off/dates";
 import { MAX_ACTIVITY_DAYS } from "./activity";
 import { builtInTemplates } from "./built-in-templates";
@@ -39,7 +39,8 @@ export async function getDocumentProjects(): Promise<DocumentProject[]> {
     orderBy: [{ start_date: "desc" }, { id: "asc" }],
     include: {
       owner: { select: personSelect },
-      memberships: { where: user.role === "SUPER_ADMIN" ? {} : { user: { role: "USER" } }, include: { user: { select: {
+      // Super admins never join projects as people: counted out for every reader alike.
+      memberships: { where: { user: { role: "USER" } }, include: { user: { select: {
         ...personSelect,
         // A document can leave the company, so the reason for an absence is not even read.
         absences: { where: relevantAbsences(today), select: { start_date: true, end_date: true } },
@@ -68,8 +69,10 @@ export async function getDocumentProjects(): Promise<DocumentProject[]> {
     members: project.memberships.map((membership) => ({
       person: visiblePerson(membership.user),
       role: membership.role,
-      joinedAt: toDay(membership.joined_at),
-      absences: mergeRanges(toRanges(membership.user.absences)).map(({ start, end }) => ({ start, end })),
+      // The Warsaw day, as every other date in documents.
+      joinedAt: workspaceDay(membership.joined_at),
+      // Only the time off colleagues may know about (within the lookahead), joined with what touches it.
+      absences: upcomingRanges(toRanges(membership.user.absences), today).map(({ start, end }) => ({ start, end })),
     })),
     stages: project.stages.map(toStage),
     tasks: project.tasks.map((task) => ({
@@ -99,6 +102,7 @@ export function toCustomTemplate(record: {
   project_id: number | null;
   show_status: boolean;
   show_name: boolean;
+  updated_at?: Date;
 }): DocumentTemplate {
   return {
     id: `custom-${record.id}`,
@@ -109,11 +113,19 @@ export function toCustomTemplate(record: {
     projectId: record.project_id,
     showStatus: record.show_status,
     showName: record.show_name,
+    version: record.updated_at?.toISOString(),
   };
 }
 
 export async function getDocumentTemplates(): Promise<DocumentTemplate[]> {
   const user = await requireUser();
-  const custom = await prisma.documentTemplate.findMany({ where: user.role === "SUPER_ADMIN" ? {} : { owner_id: user.id }, orderBy: { created_at: "asc" } });
-  return [...builtInTemplates, ...custom.map(toCustomTemplate)];
+  const custom = await prisma.documentTemplate.findMany({
+    where: user.role === "SUPER_ADMIN" ? {} : { owner_id: user.id }, orderBy: { created_at: "asc" },
+    include: { owner: { select: { id: true, first_name: true, last_name: true } } },
+  });
+  // A super admin sees everyone's templates: theirs are labelled with whose they are.
+  return [...builtInTemplates, ...custom.map((record) => ({
+    ...toCustomTemplate(record),
+    ...(record.owner && record.owner_id !== user.id ? { ownerName: `${record.owner.first_name} ${record.owner.last_name}` } : {}),
+  }))];
 }

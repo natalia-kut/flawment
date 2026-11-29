@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { authHref } from "./return-path";
 
 const cookieName = "flawment_session";
 const lifetime = 60 * 60 * 24 * 7;
@@ -20,9 +21,16 @@ export async function currentUser() {
   return { id, username, first_name, last_name, role, photoVersion: photo_updated_at?.toISOString() ?? null };
 }
 
-export async function requireUser() {
+/** What a server action says when the session ended while the page was open. */
+export const SESSION_ENDED = "Your session has ended, so this was not saved. Your text is still here: sign in again in another tab, then try again.";
+
+/**
+ * The signed-in user, or a redirect to /login. A page passes its own address as
+ * `returnTo`, so signing in leads back to it (a shared `/?task=12` link).
+ */
+export async function requireUser(returnTo?: string) {
   const user = await currentUser();
-  if (!user) redirect("/login");
+  if (!user) redirect(returnTo ? authHref("/login", returnTo) : "/login");
   return user;
 }
 
@@ -35,6 +43,18 @@ export async function createSession(userId: number) {
   (await cookies()).set(cookieName, token, {
     httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", expires,
   });
+}
+
+/** The current session's token, hashed as stored, so it can be told apart from the others. */
+export async function currentSessionHash() {
+  const token = (await cookies()).get(cookieName)?.value;
+  return token ? digest(token) : null;
+}
+
+/** Signs a person out everywhere except the session `keep` (this browser). */
+export async function endOtherSessions(userId: number, keep: string | null) {
+  const { count } = await prisma.session.deleteMany({ where: { user_id: userId, ...(keep ? { token_hash: { not: keep } } : {}) } });
+  return count;
 }
 
 export async function deleteSession() {

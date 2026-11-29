@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useActionState, useEffect, useRef, useState, type ReactNode } from "react";
+import { startTransition, useActionState, useEffect, useOptimistic, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { profileAction, profileFieldAction } from "@/lib/profiles/actions";
 import type { ProfileField } from "@/lib/profiles/service";
@@ -11,23 +11,31 @@ import { absenceTypeLabels } from "@/lib/time-off/labels";
 import { daySpan, formatBirthday, formatRange } from "@/lib/time-off/dates";
 import type { AbsenceType } from "@/src/generated/prisma/enums";
 import UserAvatar from "./user-avatar";
+import AdminContact from "./admin-contact";
+import type { AdministratorContact } from "@/lib/people/data";
 import { PersonButton } from "./people-context";
 import AvailabilityBadge from "./availability-badge";
 import StatusDialog, { StatusText } from "./status-dialog";
 import PageHeader from "@/components/page-header";
 import EmailText from "./email-text";
 import { useConfirmSubmit } from "@/components/ui/confirm";
+import { submitInPlace } from "@/components/ui/submit-in-place";
+import { OFFLINE, offlineSafe, reach } from "@/components/ui/offline";
+import PasswordCard from "./password-card";
+import Tabs from "@/components/ui/tabs";
+import ApiTokensCard from "./api-tokens-card";
+import type { ApiTokenSummary } from "@/lib/auth/api-token-limits";
 
 type Person = { id: number; first_name: string; last_name: string; photoVersion: string | null };
 
 /** Everything on this page saves where you edit it: no form, no Save button. */
-export default function ProfileView({ user, today }: { today: string; user: {
+export default function ProfileView({ user, today, administrators, tokens }: { today: string; administrators: AdministratorContact[]; tokens: ApiTokenSummary[]; user: {
   id: number; first_name: string; last_name: string; email: string; username: string; role: string;
   photoVersion: string | null; teamLead: boolean;
   jobTitle: string; pronouns: string; phone: string; location: string; workingHours: string; skills: string[];
   birthDate: string; availability: Availability; status: Status | null;
   nextTimeOff: { type: AbsenceType; start: string; end: string } | null;
-  team: { name: string; leads: Person[]; members: Person[] } | null;
+  team: { id: number; name: string; leads: Person[]; members: Person[] } | null;
 } }) {
   const [photo, setPhotoState] = useState<{ file: File; url: string } | null>(null);
   const setPhoto = usePhotoPreview(setPhotoState);
@@ -37,7 +45,9 @@ export default function ProfileView({ user, today }: { today: string; user: {
   const [photoError, setPhotoError] = useState("");
   const confirmSubmit = useConfirmSubmit();
   const [state, action, pending] = useActionState(async (previous: Awaited<ReturnType<typeof profileAction>>, data: FormData) => {
-    const result = await profileAction(previous, data);
+    // A new upload or a removal: an earlier "too large" no longer applies.
+    setPhotoError("");
+    const result = await reach(() => profileAction(previous, data), { error: OFFLINE });
     setPhoto(null);
     setPhotoInputKey((k) => k + 1);
     return result;
@@ -122,19 +132,21 @@ export default function ProfileView({ user, today }: { today: string; user: {
           icon={<><circle cx="12" cy="8.5" r="3.6" /><path d="M5 20a7 7 0 0 1 14 0" /></>} />
       </ul>
 
-      {/* A full-width row along the bottom of the card. */}
       <div className="profile-hero-skills">
         <span className="profile-field-label" id="skills-label">Skills</span>
         <InlineSkills skills={user.skills} />
       </div>
     </section>
 
-    <div className="profile-layout">
+    {/* One part at a time: who you work with, or how you sign in. */}
+    <Tabs label="My profile" tabs={[
+      { key: "team", label: "Team & time off", content: <div className="profile-layout">
       {/* Team and Time off side by side, at one height. */}
       <div className="profile-sidebar">
         <section className="workspace-card profile-mini-card">
-          <div className="profile-card-head"><h2>Team</h2><Link href="/?view=team" className="inline-link">Open team page</Link></div>
-          {user.role === "SUPER_ADMIN" ? <p>Super admins are not part of a team. You manage teams on the Team page.</p>
+          <div className="profile-card-head"><h2>Team</h2>{user.team ? <Link href={`/?view=team&team=${user.team.id}`} className="inline-link">Open team page</Link>
+            : <Link href="/?view=team" className="inline-link">See all teams</Link>}</div>
+          {user.role === "SUPER_ADMIN" ? <p>Administrators are not part of a team. You manage teams on the Teams page.</p>
             : !user.team ? <p>You are not in a team yet. Your administrator assigns teams.</p>
             : <dl className="profile-facts">
               <div><dt>Team</dt><dd>{user.team.name}</dd></div>
@@ -142,14 +154,16 @@ export default function ProfileView({ user, today }: { today: string; user: {
                 ? <ul className="mini-people">{user.team.leads.map((lead) => <li key={lead.id}><PersonButton id={lead.id} name={lead.first_name + " " + lead.last_name} className="mini-person"><UserAvatar id={lead.id} firstName={lead.first_name} lastName={lead.last_name} photoVersion={lead.photoVersion} size={24} /><strong>{lead.first_name} {lead.last_name}</strong></PersonButton></li>)}</ul>
                 : <span className="muted-value">{user.teamLead ? "You lead this team" : "No team lead yet"}</span>}</dd></div>
               <div><dt>Teammates</dt><dd>
-                <ul className="avatar-stack" aria-label="Teammates">{user.team.members.slice(0, 6).map((m) => <li key={m.id} title={`${m.first_name} ${m.last_name}`}>
+                {user.team.members.length === 0 && <span className="muted-value">Only you so far</span>}
+                {user.team.members.length > 0 && <ul className="avatar-stack" aria-label="Teammates">{user.team.members.slice(0, 6).map((m) => <li key={m.id} title={`${m.first_name} ${m.last_name}`}>
                   <PersonButton id={m.id} name={m.first_name + " " + m.last_name}>
                     <UserAvatar id={m.id} firstName={m.first_name} lastName={m.last_name} photoVersion={m.photoVersion} size={26} />
                     <span className="visually-hidden">{m.first_name} {m.last_name}</span>
-                  </PersonButton></li>)}</ul>
-                {user.team.members.length > 6 && <span className="muted-value">+{user.team.members.length - 6}</span>}
+                  </PersonButton></li>)}</ul>}
+                {user.team.members.length > 6 && <Link href={`/?view=team&team=${user.team.id}`} className="inline-link">+{user.team.members.length - 6} more</Link>}
               </dd></div>
             </dl>}
+          <AdminContact administrators={administrators} compact />
         </section>
 
         <section className="workspace-card profile-mini-card">
@@ -161,7 +175,12 @@ export default function ProfileView({ user, today }: { today: string; user: {
           </p> : <p>Nothing planned.</p>}
         </section>
       </div>
-    </div>
+    </div> },
+      { key: "security", label: "Sign-in & security", content: <div className="profile-security">
+        <PasswordCard />
+        <ApiTokensCard tokens={tokens} />
+      </div> },
+    ]} />
     {editingStatus && <StatusDialog status={user.status} onClose={() => setEditingStatus(false)} />}
   </section>;
 }
@@ -182,14 +201,21 @@ function InlineField({ field, label, value, icon, type = "text", placeholder, ma
   const input = useRef<HTMLInputElement>(null);
   const cancelled = useRef(false);
   const [state, action, pending] = useActionState(async (previous: Awaited<ReturnType<typeof profileFieldAction>>, data: FormData) => {
-    const result = await profileFieldAction(previous, data);
+    const result = await reach(() => profileFieldAction(previous, data), { error: OFFLINE });
     if (!result.error) setEditing(false);
     return result;
   }, {});
+  // Escape puts the old value back, so an error about the typed one no longer applies.
+  const [dismissed, setDismissed] = useState<typeof state | null>(null);
+  const error = dismissed === state ? undefined : state.error;
+  // A refused value stays in the field (no form reset), with the focus back in it to correct.
+  useEffect(() => {
+    if (state.error) input.current?.focus();
+  }, [state]);
 
   function finish() {
     if (pending) return;
-    if (cancelled.current) { cancelled.current = false; setEditing(false); return; }
+    if (cancelled.current) { cancelled.current = false; setDismissed(state); setEditing(false); return; }
     if (input.current && input.current.value.trim() !== value) input.current.form?.requestSubmit();
     else setEditing(false);
   }
@@ -201,11 +227,11 @@ function InlineField({ field, label, value, icon, type = "text", placeholder, ma
       {value ? <span className="contact-value">{display(value)}</span> : <span className="muted-value">Add {label.toLowerCase()}</span>}
       <svg className="inline-field-pencil" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" /></svg>
     </button>
-    {state.error && <p className="form-error" role="alert">{state.error}</p>}
+    {error && <p className="form-error" role="alert">{error}</p>}
   </li>;
 
   return <li>
-    <form action={action} className="inline-field-form">
+    <form action={action} onSubmit={submitInPlace(action)} className="inline-field-form">
       <input type="hidden" name="field" value={field} />
       <ContactIcon>{icon}</ContactIcon>
       <input ref={input} name="value" type={type} defaultValue={value} placeholder={placeholder} max={max} min={type === "date" ? "1900-01-01" : undefined}
@@ -217,7 +243,7 @@ function InlineField({ field, label, value, icon, type = "text", placeholder, ma
         }} />
     </form>
     {hint && <p className="field-help">{hint}</p>}
-    {state.error && <p className="form-error" role="alert">{state.error}</p>}
+    {error && <p className="form-error" role="alert">{error}</p>}
   </li>;
 }
 
@@ -225,28 +251,33 @@ function InlineField({ field, label, value, icon, type = "text", placeholder, ma
 function InlineSkills({ skills }: { skills: string[] }) {
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState("");
-  const [state, action, pending] = useActionState(profileFieldAction, {});
+  const [state, action, pending] = useActionState(offlineSafe(profileFieldAction), {});
+  // The list as it will be once the saves in flight land: each change builds on it, not on the
+  // saved list. Pasting "A, B, C" saves A and B, and the C left in the box must not drop them.
+  const [shown, show] = useOptimistic(skills, (_current, next: string[]) => next);
   function save(next: string[]) {
     const data = new FormData();
     data.set("field", "skills");
     data.set("value", next.join(","));
-    startTransition(() => action(data));
+    startTransition(() => { show(next); action(data); });
   }
   function add(values: string[]) {
-    const next = [...skills];
+    const next = [...shown];
     for (const value of values) {
       const skill = value.trim().replace(/\s+/g, " ").slice(0, 30);
       if (skill && next.length < MAX_SKILLS && !next.some((s) => s.toLowerCase() === skill.toLowerCase())) next.push(skill);
     }
-    if (next.length !== skills.length) save(next);
+    if (next.length !== shown.length) save(next);
   }
   return <div className="profile-skills-inline">
     <ul className="skill-list" aria-labelledby="skills-label">
-      {skills.map((skill) => <li key={skill} className="skill-chip">{skill}
-        <button type="button" disabled={pending} onClick={() => save(skills.filter((s) => s !== skill))} aria-label={`Remove ${skill}`}>×</button>
+      {shown.map((skill) => <li key={skill} className="skill-chip">{skill}
+        <button type="button" disabled={pending} onClick={() => save(shown.filter((s) => s !== skill))} aria-label={`Remove ${skill}`}>×</button>
       </li>)}
-      {skills.length < MAX_SKILLS && <li>{adding
-        ? <input className="skill-add-input" value={draft} maxLength={30} autoFocus disabled={pending} aria-label="Add a skill" placeholder="Skill, then Enter"
+      {shown.length < MAX_SKILLS && <li>{adding
+        // No maxLength: a pasted list is longer than one skill (each is cut to 30 characters), and the box
+        // stays enabled while saving, so it does not lose focus and save its leftover a second time.
+        ? <input className="skill-add-input" value={draft} autoFocus aria-label="Add a skill" placeholder="Skill, then Enter"
           onChange={(e) => {
             // Typing or pasting a comma turns everything before it into skills.
             const parts = e.target.value.split(",");
@@ -257,7 +288,7 @@ function InlineSkills({ skills }: { skills: string[] }) {
             if (e.key === "Escape") { setDraft(""); setAdding(false); }
           }}
           onBlur={() => { if (draft.trim()) add([draft]); setDraft(""); setAdding(false); }} />
-        : <button type="button" className="skill-add" onClick={() => setAdding(true)}>+ {skills.length ? "Add skill" : "Add your skills"}</button>}
+        : <button type="button" className="skill-add" onClick={() => setAdding(true)}>+ {shown.length ? "Add skill" : "Add your skills"}</button>}
       </li>}
     </ul>
     {state.error && <p className="form-error" role="alert">{state.error}</p>}

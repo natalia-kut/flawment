@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChatLog } from "./chat-log";
 import { Composer } from "./composer";
 import { FullChat } from "./full-chat";
@@ -23,6 +23,18 @@ export function FlawiuszPanel({
   const [hintDismissed, setHintDismissed] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const showHint = !hintDismissed && chat.messages.length === 0;
+  const panelRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: PointerEvent) => {
+      const target = event.target as Element | null;
+      if (!target || panelRef.current?.contains(target) || target.closest("dialog[open]")) return;
+      onOpenChange(false);
+    };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [open, onOpenChange]);
 
   return (
     <>
@@ -46,6 +58,7 @@ export function FlawiuszPanel({
       )}
 
       <aside
+        ref={panelRef}
         className={`flawiusz-panel${open ? " open" : ""}`}
         aria-label="Chat with Flawiusz"
         inert={!open}

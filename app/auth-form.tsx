@@ -1,23 +1,28 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState, type FormEvent, type InputHTMLAttributes } from "react";
+import { useActionState, useEffect, useRef, useState, type FormEvent, type InputHTMLAttributes } from "react";
 import { login, register } from "@/lib/auth/actions";
+import { EMAIL_RULE, isValidEmail } from "@/lib/auth/email";
 import { NAME_PATTERN, NAME_RULE } from "@/lib/auth/names";
+import { authHref } from "@/lib/auth/return-path";
 import styles from "./auth-form.module.css";
+import { submitInPlace } from "@/components/ui/submit-in-place";
+import { SESSION_KEY } from "./session-watch";
 
 type Errors = Record<string, string>;
 
 /**
  * A field's problem in plain words, from the same attributes the server's
- * rules mirror (required, minLength, pattern, type) plus the one rule the
- * browser cannot know: the two passwords must match. Lengths are checked by
+ * rules mirror (required, minLength, pattern) plus what the browser cannot
+ * know: the server's email rule (stricter than `type="email"`, which takes
+ * `name@company`) and that the two passwords must match. Lengths are checked by
  * hand: the browser only flags them for typed values, not autofilled ones.
  */
 function fieldError(input: HTMLInputElement): string {
   const { validity, value, minLength, maxLength } = input;
   if (validity.valueMissing) return "This field is required";
-  if (input.name === "email" && validity.typeMismatch) return "Enter a valid email address, like name@company.com";
+  if (input.name === "email" && !isValidEmail(value.trim())) return EMAIL_RULE;
   const tooShort = minLength > 0 && value.length < minLength;
   const tooLong = maxLength > 0 && value.length > maxLength;
   if ((input.name === "first_name" || input.name === "last_name") && validity.patternMismatch) return NAME_RULE;
@@ -46,10 +51,23 @@ function Field({ label, name, error, onCheck, ...input }: {
   </label>;
 }
 
-export default function AuthForm({ mode }: { mode: "login" | "register" }) {
+export default function AuthForm({ mode, next }: { mode: "login" | "register"; next: string }) {
   const registering = mode === "register";
   const [state, action, pending] = useActionState(registering ? register : login, {});
   const [errors, setErrors] = useState<Errors>({});
+  const formRef = useRef<HTMLFormElement>(null);
+
+  // Tells workspace tabs still open in this browser that their account is no longer signed in here.
+  useEffect(() => { localStorage.setItem(SESSION_KEY, ""); }, []);
+
+  // A refused sign-in keeps the email: only the password is cleared, and it
+  // gets the focus for the next try.
+  useEffect(() => {
+    const password = formRef.current?.elements.namedItem("password");
+    if (registering || !state.error || !(password instanceof HTMLInputElement)) return;
+    password.value = "";
+    password.focus();
+  }, [state, registering]);
 
   // On blur: show the field's problem. While typing: only update a problem
   // that is already shown, so nobody is told off mid-word.
@@ -83,14 +101,14 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
 
   const field = { onCheck: check } as const;
   return <main className={styles.page}>
-    {/* A large, faded wordmark behind the card. */}
     <div className={styles.backdrop} aria-hidden="true">flawment<span>.</span></div>
     <section className={styles.card}>
       <Link className={styles.brand} href="/">flawment<span>.</span></Link>
       <h1>{registering ? "Create an account" : "Welcome back"}</h1>
-      <p className={styles.lead}>{registering ? "Create projects and collaborate with your team." : "Sign in to your projects."}</p>
+      <p className={styles.lead}>{registering ? "Join your team's projects and work on them together." : "Sign in to your projects."}</p>
       {/* noValidate: our messages replace the browser's bubbles; the same rules still apply. */}
-      <form action={action} onSubmit={validateAll} noValidate className={"workspace-form " + styles.form}>
+      <form ref={formRef} action={action} onSubmit={submitInPlace(action, validateAll)} noValidate className={"workspace-form " + styles.form}>
+        <input type="hidden" name="next" value={next} />
         {registering && <>
           <div className="form-row">
             <Field {...field} label="First name" name="first_name" error={errors.first_name} autoComplete="given-name" required maxLength={80} pattern={NAME_PATTERN} />
@@ -114,7 +132,7 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
       </form>
       <p className={styles.switch}>
         {registering ? "Already registered? " : "New here? "}
-        <Link href={registering ? "/login" : "/register"}>{registering ? "Sign in" : "Create an account"}</Link>
+        <Link href={authHref(registering ? "/login" : "/register", next)}>{registering ? "Sign in" : "Create an account"}</Link>
       </p>
     </section>
   </main>;

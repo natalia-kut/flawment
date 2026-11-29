@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { availability, mergeRanges } from "../lib/time-off/availability";
-import { daySpan, daysUntilBirthday, formatBirthday, formatRange, nextAnniversary, todaysCelebrations, workspaceToday } from "../lib/time-off/dates";
+import { availability, mergeRanges, upcomingRanges } from "../lib/time-off/availability";
+import { daySpan, daysUntilBirthday, formatBirthday, formatMonthTick, formatRange, formatShortDay, nextAnniversary, todaysCelebrations, workspaceDayStart, workspaceToday } from "../lib/time-off/dates";
 import { activeStatus, statusExpiry, workspaceMidnight } from "../lib/status/status";
 
 test("day helpers count both ends and format without the year", () => {
@@ -12,6 +12,11 @@ test("day helpers count both ends and format without the year", () => {
   assert.equal(formatBirthday("1995-03-14"), "14 March");
   // 23:30 UTC is already the next day in Warsaw.
   assert.equal(workspaceToday(new Date("2026-11-12T23:30:00Z")), "2026-11-13");
+  // A Warsaw day starts at 23:00 UTC in winter, 22:00 in summer, also on the days the clocks change.
+  assert.equal(workspaceDayStart("2026-11-28").toISOString(), "2026-11-27T23:00:00.000Z");
+  assert.equal(workspaceDayStart("2026-07-01").toISOString(), "2026-06-30T22:00:00.000Z");
+  assert.equal(workspaceDayStart("2026-03-29").toISOString(), "2026-03-28T23:00:00.000Z");
+  assert.equal(workspaceDayStart("2026-10-25").toISOString(), "2026-10-24T22:00:00.000Z");
 });
 
 test("birthdays count down to the next one, with 29 February on the 28th in other years", () => {
@@ -56,7 +61,33 @@ test("statuses expire on time in the workspace time zone and hide once expired",
   assert.equal(workspaceMidnight("2026-07-01").toISOString(), "2026-06-30T22:00:00.000Z", "summer time is UTC+2");
   const lunch = { status_emoji: "🍽️", status_text: "Lunch", status_expires_at: statusExpiry("1h", now) };
   assert.deepEqual(activeStatus(lunch, now), { emoji: "🍽️", text: "Lunch", until: "2026-11-12T12:00:00.000Z", untilLabel: "Until 13:00" });
-  assert.equal(activeStatus({ ...lunch, status_expires_at: statusExpiry("today", now) }, now)?.untilLabel, "Until tomorrow");
+  assert.equal(activeStatus({ ...lunch, status_expires_at: statusExpiry("today", now) }, now)?.untilLabel, "Until end of today");
+  // "This week" ends at Monday 00:00: it lasts through Sunday, and says so.
+  assert.equal(activeStatus({ ...lunch, status_expires_at: statusExpiry("week", now) }, now)?.untilLabel, "Until end of Sunday");
   assert.equal(activeStatus(lunch, new Date("2026-11-12T12:00:00Z")), null, "expired at its end time");
   assert.equal(activeStatus({ status_emoji: null, status_text: null, status_expires_at: null }, now), null);
+});
+
+test("dates show the year when it is not the current one", () => {
+  const today = "2026-11-25";
+  assert.equal(formatShortDay("2026-12-02", today), "2 Dec");
+  assert.equal(formatShortDay("2027-11-19", today), "19 Nov 2027");
+  assert.equal(formatShortDay("2025-11-30", today), "30 Nov 2025");
+  assert.equal(formatRange("2026-12-02", "2026-12-05", today), "2 Dec – 5 Dec");
+  assert.equal(formatRange("2027-01-01", "2028-01-01", today), "1 Jan 2027 – 1 Jan 2028");
+  assert.equal(formatRange("2026-12-20", "2027-01-03", today), "20 Dec – 3 Jan 2027");
+  assert.equal(formatRange("2027-02-01", "2027-02-05", today), "1 Feb – 5 Feb 2027");
+  assert.equal(formatRange("2027-03-04", "2027-03-04", today), "4 Mar 2027");
+  assert.equal(formatMonthTick("2026-02-01", true), "Feb 2026");
+  assert.equal(formatMonthTick("2026-05-01", false), "May");
+  assert.equal(formatMonthTick("2027-01-01", false), "Jan 2027");
+});
+
+test("back-to-back time off reads as one absence even past the lookahead", () => {
+  const today = "2026-11-25";
+  const chain = [{ start: "2026-11-24", end: "2026-12-10" }, { start: "2026-12-11", end: "2026-12-20" }];
+  const away = availability(chain, today);
+  assert.equal(away?.state === "away" ? away.until : null, "2026-12-20");
+  // Later, separate time off is not shared: only what starts within the lookahead.
+  assert.deepEqual(upcomingRanges([...chain, { start: "2027-03-01", end: "2027-03-05" }], today).map((r) => [r.start, r.end]), [["2026-11-24", "2026-12-20"]]);
 });

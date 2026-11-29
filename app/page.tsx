@@ -22,8 +22,16 @@ import { getTeamsOverview } from "@/lib/teams/data";
 import { getLeadTitleRequests, getPendingTitleRequests } from "@/lib/job-title-requests/data";
 
 async function Workspace({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
-  const { task: taskId } = await searchParams;
-  const user = await requireUser();
+  const params = await searchParams;
+  const taskId = params.task;
+  // Only the view on screen is rendered (as AppShell picks it): a project or task link lives under
+  // Projects or Tasks. Rendering every view for every page made each one about 1 MB for a super admin.
+  const view = typeof params.view === "string" ? params.view : "";
+  const section = params.project !== undefined ? "projects" : taskId !== undefined ? "tasks" : view;
+  // This address, so signing in returns here (a shared task or view link).
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) for (const one of [value ?? []].flat()) query.append(key, one);
+  const user = await requireUser(query.size ? "/?" + query : "/");
   const projects = await getWorkspaceProjects();
   // Read on the server, so a collapsed sidebar is already narrow on first paint.
   const sidebarCollapsed = (await cookies()).get(SIDEBAR_COOKIE)?.value === "collapsed";
@@ -37,7 +45,7 @@ async function Workspace({ searchParams }: Pick<PageProps<"/">, "searchParams">)
   // Loaded once for both the Team page and the dashboard's "Your team".
   const teams = await getTeamsOverview(user, today);
   const own = teams.teams.find((team) => team.id === teams.myTeamId);
-  const myTeam = own ? { name: own.name, members: own.members } : null;
+  const myTeam = own ? { id: own.id, name: own.name, members: own.members } : null;
   // Job title requests: a super admin decides them, a team lead follows their own.
   const [pendingRequests, leadRequests] = await Promise.all([getPendingTitleRequests(user), getLeadTitleRequests(user)]);
   const admin = user.role === "SUPER_ADMIN" ? { requests: pendingRequests, people: teams.people, teams: teams.teams } : null;
@@ -45,21 +53,21 @@ async function Workspace({ searchParams }: Pick<PageProps<"/">, "searchParams">)
   return (
     <AppShell
       user={{ ...user, celebrations, status: activeStatus(me), availability: availability(toRanges(myAbsences, true), today) }}
-      profile={<ProfileSection />}
-      team={<TeamSection overview={teams} titleRequests={leadRequests.byPerson} />}
-      timeOff={<TimeOffSection />}
-      people={<PeopleSection />}
+      profile={section === "profile" ? <ProfileSection /> : null}
+      team={section === "team" ? <TeamSection overview={teams} titleRequests={leadRequests.byPerson} /> : null}
+      timeOff={section === "time-off" ? <TimeOffSection /> : null}
+      people={section === "people" ? <PeopleSection /> : null}
       directory={{ people: teams.people, teams: teams.teams.map(({ id, name }) => ({ id, name })) }}
       workspace={{ projects, userId: user.id, today, timeOff, myTeam, admin }}
       sidebarCollapsed={sidebarCollapsed}
-      tasks={<TasksOverview projects={projects} currentUserId={user.id} today={today} />}
+      tasks={section === "tasks" && taskId === undefined ? <TasksOverview projects={projects} currentUserId={user.id} today={today} /> : null}
       task={taskId !== undefined ? <TaskSection taskId={String(taskId)} projects={projects} user={user} today={today} /> : null}
-      projects={<ProjectsView projects={projects} today={today} canCreateProjects={canCreateProjects} />}
-      documents={
+      projects={section === "projects" ? <ProjectsView projects={projects} today={today} canCreateProjects={canCreateProjects} /> : null}
+      documents={section === "documents" ? (
         <Suspense fallback={<DocumentsSkeleton />}>
           <DocumentsSection />
         </Suspense>
-      }
+      ) : null}
     />
   );
 }

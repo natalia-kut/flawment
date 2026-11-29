@@ -9,7 +9,8 @@ import type { TeamPerson, TeamsOverview } from "@/lib/teams/data";
 import UserAvatar from "./user-avatar";
 import AvailabilityBadge from "./availability-badge";
 import PersonDialog, { CelebrationBadge } from "./person-dialog";
-import type { PeopleDirectory } from "@/lib/people/data";
+import type { AdministratorContact, PeopleDirectory } from "@/lib/people/data";
+import AdminContact from "./admin-contact";
 import { EditPerson } from "./people-view";
 import TitleRequestControls from "./title-request-controls";
 import styles from "./team-view.module.css";
@@ -17,6 +18,8 @@ import ThisMonth from "./this-month";
 import type { LeadTitleRequests, Promotion } from "@/lib/job-title-requests/data";
 import { useConfirmSubmit } from "@/components/ui/confirm";
 import EmptyState from "@/components/ui/empty-state";
+import { submitInPlace } from "@/components/ui/submit-in-place";
+import { OFFLINE, reach } from "@/components/ui/offline";
 
 /** For a team lead: their job title requests by person, and the titles to pick from. */
 type Lead = { requests: LeadTitleRequests["byPerson"]; jobTitles: { id: number; name: string }[] };
@@ -28,7 +31,9 @@ type Team = TeamsOverview["teams"][number];
  * any of them. A super admin also creates teams, sets up new hires and, on a
  * team's page, places people and picks its lead.
  */
-export default function TeamView({ overview, directory, currentUserId, lead, month, promotions }: {
+export default function TeamView({ overview, directory, currentUserId, lead, month, promotions, administrators }: {
+  /** Whom to ask about accounts and teams (empty for an administrator). */
+  administrators: AdministratorContact[];
   overview: TeamsOverview; directory: PeopleDirectory | null; currentUserId: number; lead: Lead | null; promotions: Promotion[];
   /** This month in the workspace (YYYY-MM): who counts as new. */
   month: string;
@@ -41,7 +46,7 @@ export default function TeamView({ overview, directory, currentUserId, lead, mon
       admin={overview.canManage ? { people: overview.people, teams: overview.teams } : undefined} />
       : <><PageHeader title="Team unavailable" breadcrumbs={<TeamsCrumb />} /><section className="project-empty-state"><h2>This team no longer exists</h2><Link href="/?view=team" className="secondary-button">Back to teams</Link></section></>;
   }
-  return <TeamsIndex overview={overview} directory={directory} month={month} promotions={promotions} />;
+  return <TeamsIndex overview={overview} directory={directory} month={month} promotions={promotions} administrators={administrators} />;
 }
 
 function TeamsCrumb({ name }: { name?: string }) {
@@ -53,7 +58,7 @@ function TeamsCrumb({ name }: { name?: string }) {
 
 /* ---------- Teams index ---------- */
 
-function TeamsIndex({ overview, directory, month, promotions }: { overview: TeamsOverview; directory: PeopleDirectory | null; month: string; promotions: Promotion[] }) {
+function TeamsIndex({ overview, directory, month, promotions, administrators }: { overview: TeamsOverview; directory: PeopleDirectory | null; month: string; promotions: Promotion[]; administrators: AdministratorContact[] }) {
   const teamName = (id: number | null) => overview.teams.find((t) => t.id === id)?.name;
   const [creating, setCreating] = useState(false);
   const admin = overview.canManage;
@@ -73,6 +78,7 @@ function TeamsIndex({ overview, directory, month, promotions }: { overview: Team
         action={admin && <button className="primary-button" onClick={() => setCreating(true)}><span aria-hidden="true">+</span> Create your first team</button>}>
         {admin ? "Create teams that mirror your company, then open one to add people." : "Your administrator has not set up any teams yet."}</EmptyState>
       : <ul className="team-grid">{overview.teams.map((team) => <TeamTile key={team.id} team={team} own={team.id === overview.myTeamId} admin={admin} />)}</ul>}
+    <AdminContact administrators={administrators} />
   </>;
 }
 
@@ -80,7 +86,15 @@ const joinedDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "sh
 
 /** Accounts still missing a job title or a team: new sign-ups land here until a super admin sets them up. */
 function NewHires({ directory }: { directory: PeopleDirectory }) {
-  const [editingId, setEditingId] = useState<number | null>(null);
+  // "Set up →" on the dashboard opens one person's set-up straight away (?setup=ID).
+  const setup = useSearchParams().get("setup");
+  const [editingId, setEditingId] = useState<number | null>(setup ? Number(setup) : null);
+  function close() {
+    setEditingId(null);
+    // A refresh should not open it again.
+    const params = new URLSearchParams(window.location.search);
+    if (params.has("setup")) { params.delete("setup"); window.history.replaceState(null, "", "?" + params.toString()); }
+  }
   const pending = directory.people.filter((p) => p.role !== "SUPER_ADMIN" && (p.job_title_id === null || p.team_id === null));
   const editing = directory.people.find((p) => p.id === editingId);
   if (pending.length === 0) return null;
@@ -95,7 +109,7 @@ function NewHires({ directory }: { directory: PeopleDirectory }) {
         <span className={styles.missing}>{[p.job_title_id === null && "No job title", p.team_id === null && "No team"].filter(Boolean).join(" · ")}</span>
       </button>
     </li>)}</ul>
-    {editing && <EditPerson key={editing.id} person={editing} directory={directory} onClose={() => setEditingId(null)} />}
+    {editing && <EditPerson key={editing.id} person={editing} directory={directory} onClose={close} />}
   </section>;
 }
 
@@ -123,7 +137,7 @@ function TeamTile({ team, own, admin }: { team: Team; own: boolean; admin: boole
 
 function useTeamForm(onSuccess?: () => void) {
   return useActionState(async (previous: TeamState, data: FormData) => {
-    const result = await teamAction(previous, data);
+    const result = await reach(() => teamAction(previous, data), { error: OFFLINE });
     if (result.success) onSuccess?.();
     return result;
   }, {});
@@ -131,7 +145,7 @@ function useTeamForm(onSuccess?: () => void) {
 
 function CreateTeam({ onDone }: { onDone: () => void }) {
   const [state, action, pending] = useTeamForm(onDone);
-  return <form action={action} className="workspace-card create-team-form">
+  return <form action={action} onSubmit={submitInPlace(action)} className="workspace-card create-team-form">
     <input type="hidden" name="operation" value="create" />
     <fieldset disabled={pending}>
       <label>Team name<input name="name" required maxLength={80} autoFocus placeholder="e.g. Frontend" /></label>
@@ -181,7 +195,7 @@ function TeamActions({ team }: { team: Team }) {
   const [renameState, rename, renamePending] = useTeamForm(() => setRenaming(false));
   const [deleteState, remove, deletePending] = useTeamForm(() => router.push("/?view=team"));
   const confirmSubmit = useConfirmSubmit();
-  if (renaming) return <form action={rename} className="team-rename">
+  if (renaming) return <form action={rename} onSubmit={submitInPlace(rename)} className="team-rename">
     <input type="hidden" name="operation" value="rename" /><input type="hidden" name="team_id" value={team.id} />
     <fieldset disabled={renamePending}>
       <input name="name" defaultValue={team.name} required maxLength={80} aria-label="Team name" autoFocus />
@@ -213,8 +227,10 @@ function AddMember({ team, people, teams }: { team: Team; people: TeamPerson[]; 
   const selected = candidates.find((p) => String(p.id) === selectedId);
   const moving = selected?.teamId != null ? selected : null;
   if (candidates.length === 0) return null;
-  return <form action={action} className="workspace-card add-member-form">
+  return <form action={action} onSubmit={submitInPlace(action)} className="workspace-card add-member-form">
     <input type="hidden" name="operation" value="assign" /><input type="hidden" name="team_id" value={team.id} />
+    {/* Where the list says they are now, so a move warning is never skipped. */}
+    {selected && <input type="hidden" name="expected_team_id" value={selected.teamId ?? ""} />}
     <fieldset disabled={pending}>
       <label>Add to {team.name}
         <select name="user_id" required value={selectedId} onChange={(e) => setSelectedId(e.target.value)}>
@@ -254,6 +270,8 @@ function MemberControls({ person, currentLead }: { person: TeamPerson; currentLe
       confirm: "Make team lead", danger: false,
     }) : undefined}>
       <input type="hidden" name="operation" value="lead" /><input type="hidden" name="user_id" value={person.id} />
+      {/* The team this card shows: refused if they have moved since. */}
+      <input type="hidden" name="expected_team_id" value={person.teamId ?? ""} />
       {!person.teamLead && <input type="hidden" name="team_lead" value="on" />}
       {/* Leading is for managers, so the job title decides who can. */}
       <button className="text-button" disabled={leadPending || (!person.teamLead && !person.canLead)}
@@ -263,6 +281,7 @@ function MemberControls({ person, currentLead }: { person: TeamPerson; currentLe
     </form>
     <form action={remove} onSubmit={confirmSubmit({ title: `Remove ${person.first_name} from this team?`, message: "They keep their account, just without a team.", confirm: "Remove" })}>
       <input type="hidden" name="operation" value="assign" /><input type="hidden" name="user_id" value={person.id} />
+      <input type="hidden" name="expected_team_id" value={person.teamId ?? ""} />
       <button className="text-button danger" disabled={removePending}>Remove from team</button>
     </form>
     {(leadState.error || removeState.error) && <p className="form-error" role="alert">{leadState.error ?? removeState.error}</p>}

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import type { WorkspaceProject } from "@/lib/projects/data";
 import { filterProjects } from "@/lib/projects/filters";
 import { taskProgress, isTaskOverdue } from "@/lib/tasks/board";
@@ -31,14 +32,28 @@ export function ProgressRing({ percent, done }: { percent: number; done: boolean
   const r = 17, c = 2 * Math.PI * r;
   return <svg className={styles.ring} data-done={done || undefined} width="42" height="42" viewBox="0 0 42 42" aria-hidden="true">
     <circle cx="21" cy="21" r={r} className={styles.ringTrack} />
-    <circle cx="21" cy="21" r={r} className={styles.ringFill} strokeDasharray={`${(percent / 100) * c} ${c}`} transform="rotate(-90 21 21)" />
+    {/* No arc at 0: a round line cap would still draw a dot. */}
+    {percent > 0 && <circle cx="21" cy="21" r={r} className={styles.ringFill} strokeDasharray={`${(percent / 100) * c} ${c}`} transform="rotate(-90 21 21)" />}
   </svg>;
 }
 
 export default function ProjectBrowser({ projects, today }: { projects: WorkspaceProject[]; today: string }) {
-  const [query, setQuery] = useState("");
-  const [status, setStatus] = useState("");
-  const [showArchived, setShowArchived] = useState(false);
+  // Kept in the address too, so opening a project and coming back (Back, the breadcrumb's history)
+  // finds the list as it was. Written with history.replaceState: no server round trip per keystroke.
+  const search = useSearchParams();
+  const [query, setQueryState] = useState(search.get("q") ?? "");
+  const [status, setStatusState] = useState(search.get("status") ?? "");
+  const [showArchived, setShowArchivedState] = useState(search.get("archived") === "1");
+  function remember(next: { q: string; status: string; archived: boolean }) {
+    const params = new URLSearchParams(window.location.search);
+    for (const [key, value] of [["q", next.q], ["status", next.status], ["archived", next.archived ? "1" : ""]] as const) {
+      if (value) params.set(key, value); else params.delete(key);
+    }
+    window.history.replaceState(null, "", "?" + params.toString());
+  }
+  const setQuery = (q: string) => { setQueryState(q); remember({ q, status, archived: showArchived }); };
+  const setStatus = (value: string) => { setStatusState(value); remember({ q: query, status: value, archived: showArchived }); };
+  const setShowArchived = (archived: boolean) => { setShowArchivedState(archived); remember({ q: query, status, archived }); };
   const results = filterProjects(projects, { query, status, showArchived });
   const filtered = Boolean(query || status || showArchived);
 
@@ -58,7 +73,7 @@ export default function ProjectBrowser({ projects, today }: { projects: Workspac
       <div className={controls.statusText}>
         <p className={controls.status} role="status" aria-live="polite">Showing {results.length} of {projects.length} projects</p>
         {filtered && <button type="button" className={controls.clear}
-          onClick={() => { setQuery(""); setStatus(""); setShowArchived(false); }}>Clear filters</button>}
+          onClick={() => { setQueryState(""); setStatusState(""); setShowArchivedState(false); remember({ q: "", status: "", archived: false }); }}>Clear filters</button>}
       </div>
     </div>
 
@@ -75,7 +90,7 @@ export default function ProjectBrowser({ projects, today }: { projects: Workspac
         <p className={styles.description}>{project.description || <span className={styles.none}>No description yet.</span>}</p>
 
         <div className={styles.progress}>
-          <ProgressRing percent={progress.total ? progress.percent : 0} done={project.status === "COMPLETED" || (progress.total > 0 && progress.percent === 100)} />
+          <ProgressRing percent={progress.total ? progress.percent : 0} done={project.status === "COMPLETED" || progress.complete} />
           <span><strong>{progress.total ? progress.percent + "%" : "—"}</strong>
             <small>{progress.total ? `${progress.done}/${progress.total} tasks done` : "No tasks yet"}</small></span>
         </div>

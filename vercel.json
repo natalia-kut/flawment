@@ -3,7 +3,11 @@
   "regions": ["fra1"],
   "git": {
     "deploymentEnabled": {
-      "dependabot/**": false
+      "**": false,
+      "main": true,
+      "feat/**": true,
+      "feature/**": true
     }
-  }
+  },
+  "crons": [{ "path": "/api/cron/daily", "schedule": "0 6 * * *" }]
 }

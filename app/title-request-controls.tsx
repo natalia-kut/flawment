@@ -6,6 +6,8 @@ import type { LeadTitleRequests } from "@/lib/job-title-requests/data";
 import type { TeamPerson } from "@/lib/teams/data";
 import JobTitleField from "./job-title-field";
 import styles from "./title-request-controls.module.css";
+import { submitInPlace } from "@/components/ui/submit-in-place";
+import { OFFLINE, reach } from "@/components/ui/offline";
 
 const dayMonth = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "Europe/Warsaw" });
 
@@ -19,7 +21,7 @@ export default function TitleRequestControls({ person, request, jobTitles }: {
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [state, action, pending] = useActionState(async (previous: TitleRequestState, data: FormData) => {
-    const result = await titleRequestAction(previous, data);
+    const result = await reach(() => titleRequestAction(previous, data), { error: OFFLINE });
     if (result.success) { setOpen(false); setTitle(""); }
     return result;
   }, {});
@@ -29,7 +31,8 @@ export default function TitleRequestControls({ person, request, jobTitles }: {
     <span aria-hidden="true">⏳</span>
     <p>Suggested <strong>{request.title}</strong>. Waiting for an administrator to approve it.</p>
     <input type="hidden" name="operation" value="cancel" /><input type="hidden" name="request_id" value={request.id} />
-    {request.mine && <button className="text-button" disabled={pending}>Withdraw</button>}
+    {/* Shown to the person's lead, who may withdraw it even if an earlier lead suggested it. */}
+    <button className="text-button" disabled={pending}>Withdraw</button>
     {state.error && <p className="form-error" role="alert">{state.error}</p>}
   </form>;
 
@@ -38,7 +41,7 @@ export default function TitleRequestControls({ person, request, jobTitles }: {
       {request.status === "APPROVED" ? "Approved" : "Declined"}: {request.title}
       {request.decidedAt && <> · {dayMonth.format(new Date(request.decidedAt))}</>}
     </p>}
-    {open ? <form action={action} className={styles.form}>
+    {open ? <form action={action} onSubmit={submitInPlace(action)} className={styles.form}>
       <input type="hidden" name="operation" value="request" /><input type="hidden" name="user_id" value={person.id} />
       <input type="hidden" name="title" value={title} />
       <fieldset disabled={pending}>

@@ -1,9 +1,11 @@
 "use client";
 
-import { useState, type ComponentProps, type ReactNode } from "react";
+import { useEffect, useRef, useState, useTransition, type ComponentProps, type ReactNode } from "react";
 import Link from "next/link";
+import SessionWatch from "./session-watch";
 import { useRouter, useSearchParams } from "next/navigation";
 import AccountMenu from "./account-menu";
+import NotificationBell from "./notification-bell";
 import type { Availability } from "@/lib/time-off/availability";
 import type { Status } from "@/lib/status/status";
 import type { Celebration } from "@/lib/time-off/dates";
@@ -15,6 +17,8 @@ import { SIDEBAR_COOKIE } from "@/lib/ui/sidebar";
 import PageHeader from "@/components/page-header";
 import { ConfirmProvider } from "@/components/ui/confirm";
 import { PeopleProvider } from "./people-context";
+import { confirmLeave } from "@/components/ui/unsaved";
+import EmptyState from "@/components/ui/empty-state";
 
 const navigation = [
   "Dashboard",
@@ -40,7 +44,9 @@ const navIcons: Record<NavigationItem, ReactNode> = {
   People: <><rect x="4" y="3" width="16" height="18" rx="2.5" /><circle cx="12" cy="10" r="2.8" /><path d="M7.5 17.5a4.5 4.5 0 0 1 9 0" /></>,
 };
 
-/** Pages only a super admin sees. */
+/** What the sidebar calls each page, where it differs from the item (and its ?view=). */
+const navLabels: Partial<Record<NavigationItem, string>> = { Team: "Teams" };
+
 const adminOnly: readonly NavigationItem[] = ["People"];
 
 export default function AppShell({ documents, projects, tasks, task, profile, team, timeOff, people, directory, user, workspace, sidebarCollapsed = false }: {
@@ -57,14 +63,44 @@ export default function AppShell({ documents, projects, tasks, task, profile, te
   const visibleNavigation = navigation.filter((item) => user.role === "SUPER_ADMIN" || !adminOnly.includes(item));
   const view = search.get("view") ?? "";
   const accountView = (accountViews as readonly string[]).includes(view) && !search.has("project") && !search.has("task") ? view as AccountView : null;
+  // No view is the Dashboard; a view that does not exist (or is not yours to open) is not found,
+  // instead of quietly showing the Dashboard under a wrong address.
   const activePage: NavigationItem | null = accountView ? null : search.has("project")
     ? "Projects"
     : search.has("task") ? "Tasks"
-    : visibleNavigation.find((item) => item.toLowerCase() === view) ?? "Dashboard";
+    : view === "" ? "Dashboard"
+    : visibleNavigation.find((item) => item.toLowerCase() === view) ?? null;
+  const adminPage = !accountView && activePage === null && adminOnly.some((item) => item.toLowerCase() === view);
   const [chatOpen, setChatOpen] = useState(false);
   const [requestedTemplateId, setRequestedTemplateId] = useState<string | null>(null);
   const chat = useFlawiuszChat();
   const [collapsed, setCollapsed] = useState(sidebarCollapsed);
+
+  // Each view has its own tab title (also what the route announcer reads and history shows):
+  // the project or task by name, otherwise the view.
+  const projectId = search.get("project"), taskId = search.get("task");
+  const openProject = projectId ? workspace.projects.find((project) => String(project.id) === projectId) : undefined;
+  const openTask = taskId ? workspace.projects.flatMap((project) => project.tasks).find((item) => String(item.id) === taskId) : undefined;
+  const viewTitle = openTask?.title ?? openProject?.name
+    ?? (accountView === "profile" ? "My profile" : accountView === "time-off" ? "Time off"
+      : activePage ? navLabels[activePage] ?? activePage : adminPage ? "Administrators only" : "Page not found");
+  useEffect(() => { document.title = `${viewTitle} | Flawment`; }, [viewTitle]);
+  // After moving to another view, the keyboard starts at its heading, not back at the sidebar.
+  const viewKey = [view, projectId, taskId].join("|");
+  const shownView = useRef(viewKey);
+  useEffect(() => {
+    if (shownView.current === viewKey) return;
+    shownView.current = viewKey;
+    const heading = document.querySelector<HTMLElement>("#main-content h1");
+    if (!heading) return;
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
+  }, [viewKey]);
+  // A view comes from the server, which takes a moment: the clicked item is marked at once,
+  // and the page shows it is loading, instead of nothing happening until it arrives.
+  const [navigating, startNavigation] = useTransition();
+  const [requestedPage, setRequestedPage] = useState<NavigationItem | AccountView | null>(null);
+  const shownPage = navigating && requestedPage ? requestedPage : activePage;
 
   function toggleSidebar() {
     const next = !collapsed;
@@ -76,10 +112,15 @@ export default function AppShell({ documents, projects, tasks, task, profile, te
   function setActivePage(item: NavigationItem | AccountView) {
     const params = new URLSearchParams(search.toString());
     // Links into a view (a project or task page, a filtered Tasks board) do not carry over to other views.
-    for (const key of ["project", "task", "in", "overdue", "mine", "team", "tab"]) params.delete(key);
+    for (const key of ["project", "task", "in", "overdue", "mine", "team", "tab", "q", "status", "archived", "assignee", "stage", "priority", "group", "week", "setup"]) params.delete(key);
     if (item === "Dashboard") params.delete("view");
     else params.set("view", item.toLowerCase());
-    router.push(params.size ? "/?" + params.toString() : "/");
+    // Unsaved work on the page (a description being edited, a dialog with changes) asks first.
+    void confirmLeave().then((ok) => {
+      if (!ok) return;
+      setRequestedPage(item);
+      startNavigation(() => router.push(params.size ? "/?" + params.toString() : "/"));
+    });
   }
 
   function openTemplate(templateId: string) {
@@ -91,6 +132,9 @@ export default function AppShell({ documents, projects, tasks, task, profile, te
   return (
     <ConfirmProvider>
     <PeopleProvider people={directory.people} teams={directory.teams} currentUserId={user.id}>
+    <SessionWatch userId={user.id} statusEnds={[user.status?.until ?? null, ...directory.people.map((person) => person.status?.until ?? null)]} />
+    {/* First stop for the keyboard: past the sidebar straight to the page. */}
+    <a className="skip-link" href="#main-content">Skip to content</a>
     <div className="app-shell" data-sidebar={collapsed ? "collapsed" : "expanded"}>
       <aside className="sidebar">
         <div className="sidebar-top">
@@ -110,25 +154,26 @@ export default function AppShell({ documents, projects, tasks, task, profile, te
         <nav className="main-nav" aria-label="Main navigation">
           {visibleNavigation.map((item) => (
             <button
-              className={`nav-link${activePage === item ? " active" : ""}`}
+              className={`nav-link${shownPage === item ? " active" : ""}`}
               key={item}
               type="button"
               onClick={() => setActivePage(item)}
-              aria-current={activePage === item ? "page" : undefined}
-              aria-label={collapsed ? item : undefined}
-              title={collapsed ? item : undefined}
+              aria-current={shownPage === item ? "page" : undefined}
+              aria-label={collapsed ? navLabels[item] ?? item : undefined}
+              title={collapsed ? navLabels[item] ?? item : undefined}
             >
               <svg className="nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{navIcons[item]}</svg>
-              <span className="sidebar-label">{item}</span>
+              <span className="sidebar-label">{navLabels[item] ?? item}</span>
             </button>
           ))}
         </nav>
         <div className="sidebar-footer">
+          <NotificationBell compact={collapsed} />
           <AccountMenu user={user} compact={collapsed} onOpen={setActivePage} />
         </div>
       </aside>
 
-      <main className="main-content">
+      <main id="main-content" tabIndex={-1} className="main-content" aria-busy={navigating || undefined} data-navigating={navigating || undefined}>
         {accountView === "profile" ? profile : accountView === "time-off" ? timeOff : activePage === "Team" ? team : activePage === "People" ? people : activePage === "Documents" ? (
           // Remount when Flawiusz asks to open a template, so the page selects it.
           <RequestedTemplateContext value={requestedTemplateId} key={requestedTemplateId ?? "documents"}>
@@ -144,8 +189,19 @@ export default function AppShell({ documents, projects, tasks, task, profile, te
           />
         ) : (
           <>
-            <PageHeader title="Page not found" />
-            <section className="placeholder-panel"><h2>This page does not exist</h2></section>
+            <PageHeader title={adminPage ? "Administrators only" : "Page not found"} />
+            {adminPage
+              ? <EmptyState art="locked" title="Only administrators can open this page"
+                action={<Link className="primary-button" href="/">Go to the dashboard</Link>}>
+                It is where administrators look after everyone&apos;s accounts. Ask one of them if something about yours needs to change.
+              </EmptyState>
+              : <EmptyState art="lost" title="This page does not exist"
+                action={<>
+                  <Link className="primary-button" href="/">Go to the dashboard</Link>
+                  <button type="button" className="secondary-button" onClick={() => router.back()}>Go back</button>
+                </>}>
+                The address may be mistyped, or the link points to something that was moved or removed.
+              </EmptyState>}
           </>
         )}
       </main>
