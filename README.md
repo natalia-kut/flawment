@@ -15,7 +15,8 @@ Try it at [flawment.vercel.app](https://flawment.vercel.app).
 - **Flawiusz:** an AI assistant that answers questions about projects, deadlines and
   the team, and creates document templates.
 - **Notifications and integrations:** a notification bell, Slack and Discord channels
-  per project, daily deadline reminders, a calendar feed and personal access tokens.
+  per project, daily deadline reminders, a calendar feed, personal access tokens, and an
+  MCP server for AI assistants such as Claude.
 
 ![Dashboard with the Flawiusz assistant, key numbers, a calendar and upcoming tasks](.github/screenshots/dashboard.webp)
 
@@ -114,6 +115,10 @@ Notifications work without any setup. For the rest:
 - **Slack and Discord:** a project's owner or coordinator pastes a channel's incoming
   webhook address on the project's **Integrations** tab. Messages are sent from your
   machine, so this works locally too.
+- **AI assistants (MCP):** create a token for **AI assistants** on **My profile → Sign-in &
+  security**; Flawment shows the command that adds it to Claude Code. Other clients use
+  `/api/mcp` with the header `Authorization: Bearer <token>`. Read-only: projects and tasks the
+  token's owner can see.
 - **Calendar feed and access tokens:** on **My profile → Sign-in & security**. Google
   Calendar fetches the feed from its own servers, so subscribing needs a public
   address (a deployment), not `localhost`.

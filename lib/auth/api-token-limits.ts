@@ -11,6 +11,9 @@ export const scopeLabels: Record<ApiScope, string> = {
 };
 
 export const calendarFeedUrl = (origin: string, token: string) => `${origin}/api/calendar/${token}.ics`;
+export const mcpUrl = (origin: string) => `${origin}/api/mcp`;
+export const claudeCodeCommand = (origin: string, token: string) =>
+  `claude mcp add --transport http flawment ${mcpUrl(origin)} --header "Authorization: Bearer ${token}"`;
 
 export type ApiTokenSummary = {
   id: number; name: string; prefix: string; scopes: ApiScope[];
