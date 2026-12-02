@@ -1,9 +1,11 @@
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { canStartProject } from "@/lib/projects/service";
 import { visibleProjects } from "@/lib/rbac";
-import { addDays, workspaceDayStart, workspaceToday } from "@/lib/time-off/dates";
+import { addDays, daySpan, workspaceToday } from "@/lib/time-off/dates";
+import { day, projectPlanSchema, recordId } from "../project-plan-schema";
+import { prepareProjectPlan, ProjectPlanError } from "../project-plan";
 import { defineTool } from "./define";
-import { day, recordId } from "./inputs";
 
 const taskSelect = {
   id: true, title: true, status: true, priority: true, deadline: true, created_at: true, updated_at: true,
@@ -12,9 +14,17 @@ const taskSelect = {
   assignee: { select: { id: true, first_name: true, last_name: true, role: true } },
 } as const;
 
-// Administrators stay hidden from standard users, as everywhere else in the app.
 function publicTask<T extends { assignee: { role: string } | null }>(task: T, showAdmins: boolean) {
   return { ...task, assignee: task.assignee?.role === "SUPER_ADMIN" && !showAdmins ? null : task.assignee };
+}
+
+// Warsaw midnight converted to UTC, including when the requested week crosses a DST change.
+function startOfDay(value: string) {
+  const utc = new Date(value);
+  const hour = Number(new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Warsaw", hour: "numeric", hourCycle: "h23",
+  }).format(utc));
+  return new Date(utc.getTime() - hour * 3_600_000);
 }
 
 export const getProject = defineTool({
@@ -63,11 +73,8 @@ export const listTasks = defineTool({
     if ((from || to || date_field) && (!from || !to || !date_field || from > to)) {
       return { ok: false, error: "Provide an ordered from/to range and date_field." };
     }
-    // Deadlines are plain dates; the timestamps are compared against Warsaw days.
     const period = from && to && date_field ? {
-      [date_field]: date_field === "deadline"
-        ? { gte: new Date(from), lt: new Date(addDays(to, 1)) }
-        : { gte: workspaceDayStart(from), lt: workspaceDayStart(addDays(to, 1)) },
+      [date_field]: { gte: date_field === "deadline" ? new Date(from) : startOfDay(from), lt: date_field === "deadline" ? new Date(addDays(to, 1)) : startOfDay(addDays(to, 1)) },
     } : {};
     const assignee = mine ? actor.id : assignee_id;
     const tasks = await prisma.task.findMany({
@@ -101,5 +108,68 @@ export const getTask = defineTool({
     });
     if (!task) return { ok: false, error: "Task unavailable." };
     return { ok: true, value: publicTask(task, actor.role === "SUPER_ADMIN") };
+  },
+});
+
+export const findPlanningCandidates = defineTool({
+  name: "find_planning_candidates",
+  description: "For authorized project creators, finds up to 20 active people by optional name/username search. Returns job title, whether any recorded absence overlaps the inclusive work window, and count of open tasks visible to the caller. Absence data is not a capacity calendar. Use separate calls for different work windows.",
+  status: "Checking who is available…",
+  input: z.object({ from: day, to: day, search: z.string().trim().min(1).max(100).optional() }),
+  async run({ from, to, search }, { actor }) {
+    if (!actor || !await canStartProject(actor)) return { ok: false, error: "Only managers and super admins can plan staffing for a new project." };
+    if (from > to || daySpan(from, to) > 180) return { ok: false, error: "Provide an ordered work window of up to 180 days." };
+    const people = await prisma.user.findMany({
+      where: {
+        is_active: true, role: "USER",
+        ...(search ? { OR: search.split(/\s+/).flatMap((term) => [
+          { first_name: { contains: term, mode: "insensitive" as const } },
+          { last_name: { contains: term, mode: "insensitive" as const } },
+          { username: { contains: term, mode: "insensitive" as const } },
+        ]) } : {}),
+      },
+      select: {
+        id: true, first_name: true, last_name: true, job_title: { select: { name: true } },
+        absences: {
+          where: { start_date: { lte: new Date(to) }, end_date: { gte: new Date(from) } },
+          select: { start_date: true, end_date: true }, orderBy: { start_date: "asc" }, take: 10,
+        },
+        _count: {
+          select: { assigned_tasks: { where: { project: visibleProjects(actor), status: { in: ["TO_DO", "IN_PROGRESS", "IN_REVIEW"] } } } },
+        },
+      },
+      orderBy: [{ last_name: "asc" }, { first_name: "asc" }, { id: "asc" }], take: 21,
+    });
+    return { ok: true, value: {
+      people: people.slice(0, 20).map((person) => ({
+        id: person.id, name: `${person.first_name} ${person.last_name}`, jobTitle: person.job_title?.name,
+        available: person.absences.length === 0,
+        absences: person.absences.map(({ start_date, end_date }) => ({
+          from: start_date.toISOString().slice(0, 10), to: end_date.toISOString().slice(0, 10),
+        })),
+        visibleOpenTasks: person._count.assigned_tasks,
+      })),
+      morePeople: people.length > 20,
+    } };
+  },
+});
+
+export const proposeProjectPlan = defineTool({
+  name: "propose_project_plan",
+  description: "Shows a review card for a NEW project and its initial tasks. Creates nothing until the user clicks Create project. Assigned active users will join as contributors. Check availability for each assigned work window first; leave tasks unassigned if no suitable person is known.",
+  status: "Putting the project plan together…",
+  input: projectPlanSchema,
+  async run(plan, { actor }) {
+    if (!actor) return { ok: false, error: "Sign in first." };
+    try {
+      return { ok: true, value: await prepareProjectPlan(actor, plan) };
+    } catch (error) {
+      if (error instanceof ProjectPlanError) return { ok: false, error: error.message };
+      throw error;
+    }
+  },
+  show(proposal, emit) {
+    emit({ type: "project-plan", proposal });
+    return { question: "Review the plan and click Create project when you're ready." };
   },
 });
