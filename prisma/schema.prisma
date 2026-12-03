@@ -260,6 +260,7 @@ model WebhookDelivery {
 // What an access token may be used for.
 enum ApiScope {
   MCP_READ
+  MCP_WRITE
   CALENDAR
 }
 

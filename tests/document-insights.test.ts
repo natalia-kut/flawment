@@ -32,7 +32,11 @@ test("a calm project needs no attention", () => {
 test("late work comes first and names the tasks", () => {
   const [first] = projectInsights(project([{ deadline: "2026-11-20" }, { deadline: "2026-11-24" }, { deadline: null }]), today);
   assert.equal(first.subject, "2 tasks past the deadline:");
-  assert.equal(first.text, "“Task 1” and “Task 2”. The oldest is 5 days late.");
+  assert.equal(first.text, "“Task 1” (Anna) and “Task 2” (Anna). The oldest is 5 days late.");
+  const [unowned] = projectInsights(project([{ deadline: "2026-11-20", assignee: null }]), today);
+  assert.equal(unowned.text, "“Task 1” (unassigned). It is 5 days late.");
+  const [urgent] = projectInsights(project([{ priority: "URGENT", deadline: "2026-11-28" }]), today);
+  assert.equal(urgent.text, "is urgent, due in 3 days, and Anna has not started it yet.");
 });
 
 test("urgent work not started, work without an owner, deadline or after the end are each their own finding", () => {

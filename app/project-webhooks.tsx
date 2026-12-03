@@ -9,9 +9,9 @@ import { ChannelIcon } from "@/components/ui/channel-icons";
 import { useConfirm } from "@/components/ui/confirm";
 import { OFFLINE, reach } from "@/components/ui/offline";
 import { submitInPlace } from "@/components/ui/submit-in-place";
-import { formatShortDay, workspaceToday } from "@/lib/time-off/dates";
+import { formatShortDay, workspaceDay } from "@/lib/time-off/dates";
 
-const day = (iso: string) => formatShortDay(workspaceToday(new Date(iso)));
+const day = (iso: string) => formatShortDay(workspaceDay(new Date(iso)));
 
 const howTo = {
   SLACK: "Create a Slack app with Incoming Webhooks, add it to a channel, and copy the webhook URL.",

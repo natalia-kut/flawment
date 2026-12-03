@@ -54,7 +54,8 @@ export async function createApiToken(userId: number, data: FormData, now = new D
     }
     return tx.apiToken.create({ data: {
       user_id: userId, name, token_hash: digest(token), prefix: token.slice(0, TOKEN_PREFIX.length + 6),
-      scopes: chosen as ApiScope[], expires_at: new Date(now.getTime() + days * 86_400_000),
+      // Making changes includes reading.
+      scopes: (chosen.includes("MCP_WRITE") ? ["MCP_READ", "MCP_WRITE"] : chosen) as ApiScope[], expires_at: new Date(now.getTime() + days * 86_400_000),
     } });
   });
   return { id: saved.id, token, scopes: saved.scopes };
@@ -96,5 +97,5 @@ export async function userFromToken(token: string | null, scope: ApiScope, now =
     await prisma.apiToken.updateMany({ where: { id: saved.id }, data: { last_used_at: now } });
   }
   const { id, username, first_name, last_name, role, photo_updated_at } = saved.user;
-  return { id, username, first_name, last_name, role, photoVersion: photo_updated_at?.toISOString() ?? null };
+  return { id, username, first_name, last_name, role, photoVersion: photo_updated_at?.toISOString() ?? null, scopes: saved.scopes };
 }
