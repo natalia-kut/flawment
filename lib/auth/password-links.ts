@@ -8,8 +8,8 @@ import { isValidName, NAME_RULE } from "./names";
 import { isValidEmail } from "./email";
 
 /**
- * Flawment sends no email. A super admin makes a one-time link to set a password
- * and passes it on by hand (chat, in person):
+ * A super admin makes a one-time link to set a password. It is emailed when SMTP is
+ * set up (see lib/mail), and shown to the admin to pass on by hand either way:
  * - INVITE: they created the account, which has no password until the link is used;
  * - RESET: someone forgot theirs. The old one works until the new one is set.
  * Like sessions, only the token's hash is stored.
@@ -64,7 +64,7 @@ export async function inviteAccount(actor: Actor, data: FormData) {
     }
     return tx.user.create({ data: { username, email, first_name, last_name, team_id, password: NO_PASSWORD, role: "USER" }, select: { id: true } });
   });
-  return { userId: user.id, ...await issueLink(user.id, "INVITE") };
+  return { userId: user.id, email, first_name, username, ...await issueLink(user.id, "INVITE") };
 }
 
 /**
@@ -74,9 +74,10 @@ export async function inviteAccount(actor: Actor, data: FormData) {
 export async function createPasswordLink(actor: Actor, userId: number) {
   requireAdmin(actor);
   if (!Number.isSafeInteger(userId)) throw new PasswordLinkError("Choose a person.");
-  const user = await prisma.user.findUnique({ where: { id: userId }, select: { is_active: true, password: true } });
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { is_active: true, password: true, email: true, first_name: true, username: true } });
   if (!user?.is_active) throw new PasswordLinkError("This person no longer has an active account.");
-  return issueLink(userId, user.password === NO_PASSWORD ? "INVITE" : "RESET");
+  const { email, first_name, username } = user;
+  return { email, first_name, username, ...await issueLink(userId, user.password === NO_PASSWORD ? "INVITE" : "RESET") };
 }
 
 /** What the link's page shows: whose it is, or null when it is unknown, used or expired. */

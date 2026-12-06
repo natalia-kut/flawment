@@ -12,8 +12,8 @@ Try it at [flawment.vercel.app](https://flawment.vercel.app).
 - **Documents:** written from a project's live data, with a pace forecast, a stage
   roadmap and a team plan.
 - **People and teams:** profiles, statuses, job titles and time off. Anyone can
-  register, or an administrator adds a person and sends them a one-time link to set
-  their password; the same kind of link resets a forgotten one.
+  register, or an administrator adds a person, who gets an email with a one-time link
+  to set their password; the same kind of link resets a forgotten one.
 - **Flawiusz:** an AI assistant that answers questions about projects, deadlines and
   the team, and creates document templates.
 - **Notifications and integrations:** a notification bell, Slack and Discord channels
@@ -58,10 +58,12 @@ npm run bootstrap
 npm run dev
 ```
 
-Bootstrap installs dependencies, creates `.env`, starts PostgreSQL in Docker, applies
+Bootstrap installs dependencies, creates `.env`, starts PostgreSQL and Mailpit in Docker, applies
 migrations and adds an administrator; it is safe to rerun. Open
 [http://localhost:3000](http://localhost:3000) and register, or sign in as the local
 administrator: `admin@flawment.local` / `FlawmentAdmin123!`.
+Email the app sends locally (invitations, password links) lands in Mailpit at
+[http://localhost:8025](http://localhost:8025).
 
 For sample projects and people, run `npm run db:seed` before anyone registers (it skips
 a database that already has users); the sample

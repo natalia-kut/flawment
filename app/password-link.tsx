@@ -10,8 +10,8 @@ import { openModal } from "@/components/ui/use-modal";
 import { OFFLINE, reach } from "@/components/ui/offline";
 
 /**
- * A one-time link to set a password, shown once, for the super admin to pass on
- * by hand: Flawment sends no email.
+ * A one-time link to set a password, shown once. It was emailed when SMTP is set up;
+ * the super admin can still copy it, for when the email does not arrive.
  */
 export function PasswordLinkBox({ link, name }: { link: PasswordLinkState; name?: string }) {
   const [copied, setCopied] = useState(false);
@@ -29,9 +29,11 @@ export function PasswordLinkBox({ link, name }: { link: PasswordLinkState; name?
     try { await navigator.clipboard.writeText(url); setCopied(true); } catch { setCopied(false); }
   }
   return <div ref={ref} className="api-token-new" role="status">
-    <p>{link.kind === "INVITE"
-      ? `Send this link to ${who}: it lets them choose a password and sign in. It works once, until ${until}, and will not be shown again.`
-      : `Send this link to ${who}: it lets them choose a new password. Their current one works until then. The link works once, until ${until}, and will not be shown again.`}</p>
+    <p>{link.emailedTo ? <>Emailed to {link.emailedTo}. </> : link.mailFailed ? <>The email could not be sent. </> : null}
+      {link.kind === "INVITE"
+        ? `${link.emailedTo ? "If it does not arrive, send" : "Send"} this link to ${who}: it lets them choose a password and sign in.`
+        : `${link.emailedTo ? "If it does not arrive, send" : "Send"} this link to ${who}: it lets them choose a new password. Their current one works until then.`}
+      {` It works once, until ${until}, and will not be shown again.`}</p>
     <div className="api-token-value">
       <code>{url}</code>
       <button type="button" className="secondary-button" onClick={copy}>{copied ? "Copied" : "Copy"}</button>
@@ -79,7 +81,7 @@ export function InviteDialog({ directory, onClose }: { directory: PeopleDirector
         <PasswordLinkBox link={state} name={state.name} />
         <div className="dialog-actions"><button type="button" className="primary-button" onClick={onClose}>Done</button></div>
       </> : <form action={action} onSubmit={submitInPlace(action)} className="workspace-form">
-        <p>Creates the account and gives you a link to send them. With it they choose their own password: nobody else knows it.</p>
+        <p>Creates the account and a one-time link, emailed to them when email is set up. With it they choose their own password: nobody else knows it.</p>
         <fieldset disabled={pending}>
           <div className="form-row">
             <label>First name<input name="first_name" required maxLength={80} pattern={NAME_PATTERN} title={NAME_RULE} autoFocus /></label>

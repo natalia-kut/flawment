@@ -8,6 +8,9 @@ import { registerAccount, authenticate, changePassword } from "./service";
 import { createSession, currentSessionHash, currentUser, deleteSession, endOtherSessions, SESSION_ENDED } from "./session";
 import { safeReturnPath } from "./return-path";
 import { createPasswordLink, inviteAccount, PasswordLinkError, setPasswordFromLink } from "./password-links";
+import { appUrl } from "@/lib/app-url";
+import { mailConfigured, sendMail } from "@/lib/mail/send";
+import { passwordLinkMail } from "@/lib/mail/password-link-mail";
 
 export type AuthState = { error?: string };
 export async function register(_state: AuthState, data: FormData): Promise<AuthState> {
@@ -80,8 +83,31 @@ export async function deleteApiTokenAction(id: number): Promise<{ error?: string
   return {};
 }
 
-export type PasswordLinkState = { error?: string; token?: string; kind?: "INVITE" | "RESET"; expires?: string; name?: string };
-const linkState = ({ token, kind, expires_at }: { token: string; kind: "INVITE" | "RESET"; expires_at: Date }) => ({ token, kind, expires: expires_at.toISOString() });
+export type PasswordLinkState = {
+  error?: string; token?: string; kind?: "INVITE" | "RESET"; expires?: string; name?: string;
+  /** The address the link was emailed to; `mailFailed` when sending was tried and failed. */
+  emailedTo?: string; mailFailed?: boolean;
+};
+type IssuedLink = { token: string; kind: "INVITE" | "RESET"; expires_at: Date; email: string; first_name: string; username: string };
+
+/**
+ * Emails the link when SMTP is set up. The admin sees the link either way, so a mail
+ * server that is down only means passing it on by hand.
+ */
+async function deliver(link: IssuedLink): Promise<PasswordLinkState> {
+  const state: PasswordLinkState = { token: link.token, kind: link.kind, expires: link.expires_at.toISOString(), name: link.first_name };
+  if (!mailConfigured()) return state;
+  try {
+    await sendMail(passwordLinkMail({
+      kind: link.kind, to: link.email, firstName: link.first_name, username: link.username,
+      url: `${appUrl()}/set-password?token=${link.token}`, expires: link.expires_at,
+    }));
+    return { ...state, emailedTo: link.email };
+  } catch (error) {
+    console.error("The password link email could not be sent.", error);
+    return { ...state, mailFailed: true };
+  }
+}
 
 /** A super admin creates an account and gets the link that lets its owner set a password. */
 export async function inviteAction(_state: PasswordLinkState, data: FormData): Promise<PasswordLinkState> {
@@ -90,7 +116,7 @@ export async function inviteAction(_state: PasswordLinkState, data: FormData): P
   try {
     const link = await inviteAccount(actor, data);
     revalidatePath("/");
-    return { ...linkState(link), name: String(data.get("first_name") ?? "").trim() };
+    return await deliver(link);
   } catch (error) {
     return { error: actionError(error, PasswordLinkError, "The account could not be created. Please try again.") };
   }
@@ -101,7 +127,7 @@ export async function passwordLinkAction(userId: number): Promise<PasswordLinkSt
   const actor = await currentUser();
   if (!actor) return { error: SESSION_ENDED };
   try {
-    return linkState(await createPasswordLink(actor, userId));
+    return await deliver(await createPasswordLink(actor, userId));
   } catch (error) {
     return { error: actionError(error, PasswordLinkError, "The link could not be created. Please try again.") };
   }
