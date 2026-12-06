@@ -88,6 +88,7 @@ function CommentItem({ comment, canDelete, onReply }: { comment: Comment; canDel
     <div className={styles.commentBody}>
       <div className={styles.commentHeading}>
         <PersonButton id={author.id} name={name}><strong>{name}</strong></PersonButton>
+        {author.deactivated && <span title="This account was deactivated">· deactivated</span>}
         <time dateTime={comment.postedIso}>{comment.postedAt}</time>
         {comment.editedAt && <span title={"Edited " + comment.editedAt}>· edited</span>}
         {!editing && canDelete && <span className={styles.commentActions}>

@@ -13,7 +13,8 @@ Try it at [flawment.vercel.app](https://flawment.vercel.app).
   roadmap and a team plan.
 - **People and teams:** profiles, statuses, job titles and time off. Anyone can
   register, or an administrator adds a person, who gets an email with a one-time link
-  to set their password; the same kind of link resets a forgotten one.
+  to set their password; the same kind of link resets a forgotten one. Accounts of
+  people who left are deactivated, not deleted, so their work keeps its author.
 - **Flawiusz:** an AI assistant that answers questions about projects, deadlines and
   the team, and creates document templates.
 - **Notifications and integrations:** a notification bell, Slack and Discord channels

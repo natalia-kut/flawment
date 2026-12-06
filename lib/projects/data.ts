@@ -15,6 +15,7 @@ const person = (today: string) => ({
   photo_updated_at: true,
   team_id: true,
   role: true,
+  is_active: true,
   job_title: { select: { name: true } },
   absences: absenceSelect(today),
   ...statusSelect,
@@ -99,7 +100,9 @@ export async function getWorkspaceProjects() {
           photoVersion: m.user.photo_updated_at?.toISOString() ?? null,
           role: m.role,
           // Super admins run the workspace and are never assigned tasks, even in a project they started.
-          assignable: m.user.role === "USER",
+          assignable: m.user.role === "USER" && m.user.is_active,
+          // Still on the project, for the history, but no longer able to sign in.
+          deactivated: !m.user.is_active,
         })),
         eligible,
         stages: project.stages.map((stage) => ({

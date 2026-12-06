@@ -169,7 +169,7 @@ export default function ProjectsView({ projects, today, canCreateProjects }: {
             <ul className={people.grid}>{project.members.map((member) => <li key={member.id} className={people.member} title={member.email}>
               <UserAvatar id={member.id} firstName={member.first_name} lastName={member.last_name} photoVersion={member.photoVersion} size={40} />
               <div className={people.info}>
-                <p className={people.name}><PersonButton id={member.id} name={member.first_name + " " + member.last_name} className={people.nameLink}><strong>{member.first_name} {member.last_name}</strong></PersonButton></p>
+                <p className={people.name}><PersonButton id={member.id} name={member.first_name + " " + member.last_name} className={people.nameLink}><strong>{member.first_name} {member.last_name}</strong></PersonButton>{member.deactivated && <span className="role-badge" title="This account was deactivated: it cannot sign in">Deactivated</span>}</p>
                 {/* A line each: the project role (when above contributor), then the job title. */}
                 {member.role !== "CONTRIBUTOR" && <span className={people.role} data-role={member.role}>{projectRoleLabels[member.role]}</span>}
                 <p className={people.title}>{member.jobTitle ?? "No job title"}</p>
