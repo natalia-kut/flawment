@@ -130,3 +130,7 @@ Notifications work without any setup. For the rest:
   the production address.
 
 More in the Wiki: [Integrations](https://github.com/natalia-kut/flawment/wiki/Integrations).
+
+## Credits
+
+Flawiusz icon: [Beaver](https://www.flaticon.com/free-icon/beaver_714030) by Magnific, [Flaticon](https://www.flaticon.com).
