@@ -8,7 +8,7 @@ import { webhookBody, type WebhookMessage } from "./format";
 export const MAX_ATTEMPTS = 5;
 const BATCH = 25;
 const TIMEOUT_MS = 5_000;
-/** 15 minutes, 1 hour, 4 hours, 16 hours: on Vercel Hobby the daily cron picks up whatever is due. */
+/** 15 minutes, 1 hour, 4 hours, 16 hours: the scheduler checks every 15 minutes; on Vercel Hobby the daily cron picks up whatever is due. */
 const backoff = (attempts: number) => 15 * 60_000 * 4 ** attempts;
 const KEEP_DAYS = 30;
 
@@ -46,8 +46,8 @@ export async function post(kind: "SLACK" | "DISCORD", url: string, message: Webh
 
 /**
  * Sends what is due in the outbox. Each delivery is claimed first (its attempt
- * count must still be the one read), so the send after a save and the cron
- * never post the same message twice.
+ * count must still be the one read), so the send after a save, the scheduler and
+ * the cron never post the same message twice.
  */
 export async function deliverPending(now = new Date(), send: Send = fetch) {
   const due = await prisma.webhookDelivery.findMany({
@@ -85,7 +85,7 @@ export async function pruneDeliveries(now = new Date()) {
 /**
  * Sends the outbox once the response is out, so the person saving does not
  * wait for Slack. Outside a request (scripts, tests) there is nothing to wait
- * for: the daily cron sends what is left.
+ * for: the scheduler sends what is left.
  */
 export function deliverSoon() {
   try {

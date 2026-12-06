@@ -1,7 +1,5 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import { sendDueReminders } from "@/lib/notifications/reminders";
-import { deliverPending, pruneDeliveries } from "@/lib/webhooks/deliver";
-import { workspaceToday } from "@/lib/time-off/dates";
+import { runDailyJobs } from "@/lib/cron/daily";
 
 // Reminders and retries may take a while; Hobby allows up to a minute.
 export const maxDuration = 60;
@@ -16,14 +14,11 @@ function authorized(request: Request) {
 }
 
 /**
- * Once a day (vercel.json; Vercel Hobby runs crons at most daily): deadline
- * reminders, then any webhook deliveries that failed or were left unsent,
- * then old deliveries are cleared away.
+ * The daily jobs on request: Vercel's cron calls this once a day (vercel.json;
+ * Hobby runs crons at most daily). Elsewhere the app's own scheduler runs them
+ * (lib/cron/scheduler.ts), and this route is for running them by hand.
  */
 export async function GET(request: Request) {
   if (!authorized(request)) return Response.json({ error: "Unauthorized" }, { status: 401 });
-  const reminders = await sendDueReminders(workspaceToday());
-  const deliveries = await deliverPending();
-  const pruned = await pruneDeliveries();
-  return Response.json({ reminders, deliveries, pruned }, { headers: { "cache-control": "no-store" } });
+  return Response.json(await runDailyJobs(), { headers: { "cache-control": "no-store" } });
 }
