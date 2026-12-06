@@ -59,6 +59,8 @@ model User {
   first_name        String
   last_name         String
   is_active         Boolean            @default(true)
+  // Set by a super admin instead of deleting the account: it keeps its history but cannot sign in.
+  deactivated_at    DateTime?
   role              UserRole           @default(USER)
   photo             Bytes?             @db.ByteA
   photo_updated_at  DateTime?

@@ -5,7 +5,7 @@ import { NO_PASSWORD } from "@/lib/auth/password-links";
 /** Everyone's account details for the super admin's People page; null for anyone else. */
 export async function getPeopleDirectory(actor: Actor) {
   if (actor.role !== "SUPER_ADMIN") return null;
-  const [people, jobTitles, teams] = await Promise.all([
+  const [people, jobTitles, teams, deactivated] = await Promise.all([
     prisma.user.findMany({
       where: { is_active: true },
       orderBy: [{ role: "desc" }, { first_name: "asc" }, { last_name: "asc" }],
@@ -16,9 +16,17 @@ export async function getPeopleDirectory(actor: Actor) {
     }),
     prisma.jobTitle.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, can_lead: true } }),
     prisma.team.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    prisma.user.findMany({
+      where: { is_active: false },
+      orderBy: [{ deactivated_at: { sort: "desc", nulls: "last" } }, { first_name: "asc" }],
+      select: { id: true, email: true, first_name: true, last_name: true, photo_updated_at: true, deactivated_at: true },
+    }),
   ]);
   return {
-    jobTitles, teams,
+    jobTitles, teams, viewerId: actor.id,
+    deactivated: deactivated.map(({ photo_updated_at, deactivated_at, ...person }) => ({
+      ...person, photoVersion: photo_updated_at?.toISOString() ?? null, deactivatedAt: deactivated_at?.toISOString() ?? null,
+    })),
     // Only whether a password was ever set leaves the server, never the hash.
     people: people.map(({ photo_updated_at, created_at, password, ...person }) => ({
       ...person, invited: password === NO_PASSWORD, photoVersion: photo_updated_at?.toISOString() ?? null, joined: created_at.toISOString(),
