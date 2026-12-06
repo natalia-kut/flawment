@@ -125,6 +125,9 @@ export function useFlawiuszChat() {
           update((message) => ({ ...message, templates: [...message.templates, { id: event.id, name: event.name }] }));
           router.refresh();
           break;
+        case "workspace-updated":
+          router.refresh();
+          break;
         case "projects":
           update((message) => ({ ...message, projectChoices: event.projects }));
           break;

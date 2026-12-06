@@ -2,9 +2,11 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import { runFlawiusz, type AgentEvent } from "../lib/flawiusz/agent";
 import { stuckMessage } from "../lib/flawiusz/phrases";
+import { flawiuszTools } from "../lib/flawiusz/tools/tool-list";
+import { mcpWriteTools } from "../lib/mcp/server";
 
 type Delta = { content?: string; reasoning?: string; tool_calls?: unknown[] };
-type RequestBody = { messages: { role: string; content: string; reasoning?: string }[]; tools: unknown[] };
+type RequestBody = { messages: { role: string; content: string; reasoning?: string }[]; tools: { function: { name: string } }[] };
 
 const realFetch = globalThis.fetch;
 let requests: RequestBody[];
@@ -81,4 +83,45 @@ test("stops when the model keeps repeating the same tool call", async () => {
 
   assert.equal(requests.length, 4);
   assert.deepEqual(events.at(-1), { type: "error", message: stuckMessage });
+});
+
+test("advertises shared task writes and does not refresh after denied writes", async () => {
+  const taskWrites = [
+    { name: "create_task", args: { project_id: 1, title: "Plan the release" } },
+    { name: "update_task_status", args: { task_id: 1, status: "IN_PROGRESS" } },
+    { name: "add_comment", args: { task_id: 1, body: "Ready for review" } },
+  ];
+  stubModel((request) => request === 0
+    ? [{ tool_calls: taskWrites.map(({ name, args }, index) => ({
+        index, id: `write_${index}`, function: { name, arguments: JSON.stringify(args) },
+      })) }]
+    : [{ content: "Please sign in." }]);
+
+  const events = await run();
+  for (const { name } of taskWrites) {
+    assert.ok(requests[0].tools.some((tool) => tool.function.name === name));
+    assert.equal(flawiuszTools.find((tool) => tool.name === name), mcpWriteTools().find((tool) => tool.name === name));
+  }
+  const results = requests[1].messages.filter((message) => message.role === "tool");
+  assert.equal(results.length, 3);
+  for (const message of results) assert.deepEqual(JSON.parse(message.content), { ok: false, error: "Sign in first." });
+  assert.ok(!events.some((event) => event.type === "workspace-updated"));
+});
+
+test("refreshes after a successful task write and reuses its result if repeated", async (t) => {
+  const tool = flawiuszTools.find(({ name }) => name === "create_task");
+  assert.ok(tool);
+  const write = t.mock.method(tool, "run", async () => ({ ok: true, value: { id: 17 } }));
+  stubModel((request) => request < 2
+    ? [{ tool_calls: [{ index: 0, id: `write_${request}`, function: {
+        name: "create_task", arguments: '{"project_id":1,"title":"Plan the release"}',
+      } }] }]
+    : [{ content: "Task created." }]);
+
+  const events = await run();
+  assert.equal(write.mock.callCount(), 1);
+  assert.equal(events.filter((event) => event.type === "workspace-updated").length, 1);
+  assert.deepEqual(requests[2].messages.filter(({ role }) => role === "tool").map(({ content }) => JSON.parse(content)), [
+    { ok: true, value: { id: 17 } }, { ok: true, value: { id: 17 } },
+  ]);
 });

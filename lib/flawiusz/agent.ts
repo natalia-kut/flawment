@@ -17,6 +17,7 @@ export type AgentEvent =
   | { type: "proposal"; proposal: TemplateProposal }
   | { type: "projects"; projects: ProjectChoice[] }
   | { type: "project-plan"; proposal: ProjectPlanProposal }
+  | { type: "workspace-updated" }
   | { type: "error"; message: string };
 
 // Failsafe: ends the turn if the model keeps repeating the same tool call.
@@ -42,6 +43,7 @@ export async function runFlawiusz(
 
   const messages: ChatMessage[] = [{ role: "system", content: systemPrompt }, ...conversation];
   const callCounts = new Map<string, number>();
+  const completedWrites = new Map<string, string>();
   let wroteText = false;
 
   for (;;) {
@@ -66,6 +68,7 @@ export async function runFlawiusz(
     let question: string | undefined;
 
     for (const call of reply.toolCalls) {
+      if (signal.aborted) return;
       const signature = `${call.function.name}:${call.function.arguments}`;
       const count = (callCounts.get(signature) ?? 0) + 1;
       if (count > maxIdenticalCalls) {
@@ -74,6 +77,11 @@ export async function runFlawiusz(
         return;
       }
       callCounts.set(signature, count);
+      const completed = completedWrites.get(signature);
+      if (completed !== undefined) {
+        messages.push({ role: "tool", tool_call_id: call.id, content: completed });
+        continue;
+      }
 
       const tool = flawiuszTools.find((candidate) => candidate.name === call.function.name);
       emit({ type: "status", label: tool?.status ?? "Working…" });
@@ -90,6 +98,10 @@ export async function runFlawiusz(
           : await runTool(call.function.name, args, context);
 
       let content = result.ok && typeof result.value === "string" ? result.value : JSON.stringify(result);
+      if (result.ok && tool?.changesWorkspace) {
+        completedWrites.set(signature, content);
+        emit({ type: "workspace-updated" });
+      }
       if (result.ok && tool?.show) {
         const outcome = tool.show(result.value, emit);
         content = outcome.content ?? content;
