@@ -138,7 +138,8 @@ Notifications work without any setup. For the rest:
   Vercel project's environment variables; without it the route refuses every call. To run
   the jobs by hand, set it in `.env` and call
   `curl -H "Authorization: Bearer <secret>" http://localhost:3000/api/cron/daily`.
-- `APP_URL` sets the address used in Slack and Discord links. On Vercel it defaults to
+- `APP_URL` sets the address used in links sent outside the app: Slack and Discord
+  messages and the emails with a password link. On Vercel it defaults to
   the production address.
 
 More in the Wiki: [Integrations](https://github.com/natalia-kut/flawment/wiki/Integrations).
