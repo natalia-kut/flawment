@@ -68,7 +68,7 @@ export function DeactivatedPeople({ people }: { people: PeopleDirectory["deactiv
     <table className={"people-table " + styles.table}>
       <thead><tr><th scope="col">Person</th><th scope="col">Deactivated</th><th scope="col"><span className="visually-hidden">Actions</span></th></tr></thead>
       <tbody>{people.map((person) => <tr key={person.id}>
-        <td><div className="member-identity"><UserAvatar id={person.id} firstName={person.first_name} lastName={person.last_name} photoVersion={person.photoVersion} size={32} />
+        <td><div className="member-identity"><UserAvatar id={person.id} firstName={person.first_name} lastName={person.last_name} photoVersion={person.photoVersion} size={36} deactivated />
           <div><strong>{person.first_name} {person.last_name}</strong><small>{person.email}</small></div></div></td>
         <td>{person.deactivatedAt ? formatShortDay(workspaceDay(new Date(person.deactivatedAt))) : <span className="muted-value">Unknown</span>}</td>
         <td><button type="button" className="secondary-button" disabled={pendingId === person.id} onClick={() => reactivate(person.id)}>

@@ -1068,3 +1068,12 @@ button:focus-visible, a:focus-visible, summary:focus-visible,
 .password-link-fallback summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--accent-strong); }
 .password-link-fallback[open] summary { margin-bottom: 8px; }
 .password-link-control .text-button.danger-text { color: var(--critical); }
+
+/* A deactivated account's face: greyed out, with "Deactivated" written round the foot of the circle. */
+.avatar-with-ribbon { position: relative; display: inline-flex; flex-shrink: 0; }
+.user-avatar.deactivated { filter: grayscale(1); opacity: .8; }
+.avatar-ribbon { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+.avatar-ribbon-ring { fill: none; stroke: var(--foreground); stroke-width: 4; }
+.avatar-ribbon-band { fill: none; stroke: var(--foreground); stroke-width: 17; stroke-linecap: round; }
+.avatar-ribbon-text { fill: var(--card); font-size: 12.5px; font-weight: 800; letter-spacing: .02em; }
+.role-badge.deactivated-badge { margin-left: 6px; }
