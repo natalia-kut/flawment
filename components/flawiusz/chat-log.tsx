@@ -47,6 +47,12 @@ export function ChatLog({
           ) : (
             <>
               {message.content && <Markdown text={message.content} />}
+              {!!message.toolActivity?.length && <details className="flawiusz-tool-activity">
+                <summary>Tool activity ({message.toolActivity.length})</summary>
+                <ol>{message.toolActivity.map(({ name, ok }, index) => (
+                  <li key={index}><code>{name}</code> <span>{ok ? "Completed" : "Failed"}</span></li>
+                ))}</ol>
+              </details>}
               {message.projectChoices.length > 0 && (
                 <div className="flawiusz-choices">
                   {[...message.projectChoices, { id: null, name: "All my projects" }].map((choice) => (
@@ -72,7 +78,9 @@ export function ChatLog({
                 />
               ))}
               {message.projectPlans?.map((draft, index) => (
-                <ProjectPlanCard key={index} draft={draft} onOpen={onOpenProject} onCreate={() => void chat.createProject(message.id, index)} />
+                <ProjectPlanCard key={index} draft={draft} onOpen={onOpenProject}
+                  onEdit={(edit) => chat.editProjectPlan(message.id, index, edit)}
+                  onCreate={() => void chat.createProject(message.id, index)} />
               ))}
               {message.templates.map((template) => (
                 <div className="flawiusz-template" key={template.id}>

@@ -25,6 +25,7 @@ type Message = {
   templates: SavedTemplate[];
   proposals: ChatProposal[];
   projectPlans?: ChatProjectPlan[];
+  toolActivity?: { name: string; ok: boolean }[];
   // Projects offered as buttons when Flawiusz asks which project a template is for.
   projectChoices: ProjectChoice[];
   // On a user message sent with one of those buttons: the project id, or null for all projects.
@@ -127,6 +128,9 @@ export function useFlawiuszChat() {
           break;
         case "workspace-updated":
           router.refresh();
+          break;
+        case "tool-activity":
+          update((message) => ({ ...message, toolActivity: [...(message.toolActivity ?? []), { name: event.name, ok: event.ok }] }));
           break;
         case "projects":
           update((message) => ({ ...message, projectChoices: event.projects }));
@@ -235,12 +239,21 @@ export function useFlawiuszChat() {
     }
   }
 
+  function editProjectPlan(messageId: number, index: number, edit: ProjectPlanProposal) {
+    if (pendingPlans.current.has(`${messageId}:${index}`)) return;
+    setMessages((current) => current.map((message) => message.id === messageId ? {
+      ...message,
+      projectPlans: message.projectPlans?.map((draft, position) =>
+        position === index && !draft.savedId ? { ...edit } : draft),
+    } : message));
+  }
+
   function reset() {
     stop();
     setMessages([]);
   }
 
-  return { messages, status, busy, send, saveProposal, createProject, stop, reset };
+  return { messages, status, busy, send, saveProposal, createProject, editProjectPlan, stop, reset };
 }
 
 export type FlawiuszChat = ReturnType<typeof useFlawiuszChat>;

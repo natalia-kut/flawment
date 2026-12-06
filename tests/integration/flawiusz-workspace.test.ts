@@ -24,6 +24,7 @@ test("workspace tools respect project access and apply a reviewed plan atomicall
     const admin = { id: adminId, role: "SUPER_ADMIN" } as const;
     const member = { id: memberId, role: "USER" } as const;
     const outsider = { id: outsiderId, role: "USER" } as const;
+    await prisma.user.update({ where: { id: memberId }, data: { skills: ["TypeScript", "API design"] } });
     const invoke = (actor: typeof admin | typeof member, tool: string, args: unknown) =>
       runTool(tool, args, { actor, chosenProjectId: undefined });
     const today = workspaceToday();
@@ -65,6 +66,28 @@ test("workspace tools respect project access and apply a reviewed plan atomicall
     assert.equal((await invoke(member, "get_task", { task_id: task.id })).ok, true);
     assert.equal((await invoke(outsider, "get_task", { task_id: task.id })).ok, false);
     assert.equal((await invoke(outsider, "get_project", { project_id: project.id })).ok, false);
+
+    await prisma.task.update({ where: { id: task.id }, data: {
+      created_at: new Date(`${workDay}T08:00:00Z`), completed_at: new Date(`${workDay}T10:00:00Z`), status: "COMPLETED",
+    } });
+    await prisma.task.create({ data: {
+      title: "Still open", project_id: project.id, created_by: adminId, assigned_to: memberId,
+      deadline: new Date(workDay), created_at: new Date(`${monday}T08:00:00Z`),
+    } });
+    const week = await invoke(member, "summarize_week", { project_id: project.id, mine: true });
+    assert.ok(week.ok);
+    const summary = week.value as { from: string; created: { count: number }; completed: { count: number }; dueStillOpen: { count: number } };
+    assert.equal(summary.from, workDay);
+    assert.deepEqual([summary.created.count, summary.completed.count, summary.dueStillOpen.count], [1, 1, 1]);
+    assert.equal((await invoke(outsider, "summarize_week", { project_id: project.id })).ok, false);
+
+    await prisma.project.update({ where: { id: project.id }, data: { status: "COMPLETED" } });
+    const staffing = await invoke(admin, "find_planning_candidates", { from: workDay, to: workDay, search: name });
+    assert.ok(staffing.ok);
+    const person = (staffing.value as { people: { id: number; skills: string[]; recentProjects: { id: number }[] }[] })
+      .people.find(({ id }) => id === memberId);
+    assert.deepEqual(person?.skills, ["TypeScript", "API design"]);
+    assert.equal(person?.recentProjects[0].id, project.id);
   } finally {
     await prisma.project.deleteMany({ where: { id: { in: projects } } });
     await prisma.user.deleteMany({ where: { id: { in: users } } });

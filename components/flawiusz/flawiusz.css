@@ -114,6 +114,14 @@
 .flawiusz-project-plan details { margin: 10px 0; }
 .flawiusz-project-plan summary { cursor: pointer; font-weight: 600; }
 .flawiusz-project-plan li + li { margin-top: 10px; }
+.flawiusz-plan-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.flawiusz-plan-editor .flawiusz-plan-task-editor { padding: 12px; border: 1px solid var(--border); border-radius: 8px; }
+.flawiusz-plan-task-editor legend { padding: 0 4px; font-weight: 600; }
+.flawiusz-tool-activity { margin-top: 8px; color: var(--muted); font-size: 13px; }
+.flawiusz-tool-activity summary { cursor: pointer; }
+.flawiusz-tool-activity ol { padding-left: 22px; list-style: decimal; }
+.flawiusz-tool-activity li { padding: 3px 0; }
+.flawiusz-tool-activity li span { margin-left: 6px; }
 .flawiusz-hero-intro { flex-wrap: wrap; }
 @keyframes flawiusz-expand { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) { .flawiusz-full-chat[open] { animation: none; } }

@@ -58,6 +58,9 @@ test("sends reasoning back on tool-call turns and streams only the content", asy
   assert.equal(assistant?.reasoning, "I need the date.");
   const text = events.flatMap((event) => (event.type === "text" ? [event.text] : []));
   assert.deepEqual(text, ["Done"]);
+  assert.deepEqual(events.filter((event) => event.type === "tool-activity"), [
+    { type: "tool-activity", name: "get_current_date", ok: true },
+  ]);
 });
 
 test("keeps the prompt prefix identical and does not limit steps", async () => {

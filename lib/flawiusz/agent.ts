@@ -18,6 +18,7 @@ export type AgentEvent =
   | { type: "projects"; projects: ProjectChoice[] }
   | { type: "project-plan"; proposal: ProjectPlanProposal }
   | { type: "workspace-updated" }
+  | { type: "tool-activity"; name: string; ok: boolean }
   | { type: "error"; message: string };
 
 // Failsafe: ends the turn if the model keeps repeating the same tool call.
@@ -97,6 +98,7 @@ export async function runFlawiusz(
           ? { ok: false as const, error: "Arguments were not valid JSON. Try again." }
           : await runTool(call.function.name, args, context);
 
+      if (tool) emit({ type: "tool-activity", name: tool.name, ok: result.ok });
       let content = result.ok && typeof result.value === "string" ? result.value : JSON.stringify(result);
       if (result.ok && tool?.changesWorkspace) {
         completedWrites.set(signature, content);

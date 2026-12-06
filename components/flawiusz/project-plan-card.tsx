@@ -1,8 +1,47 @@
 import Link from "next/link";
+import { useState } from "react";
+import { listProjectPlanAssignees } from "@/lib/flawiusz/project-plan-action";
+import type { ProjectPlanProposal } from "@/lib/flawiusz/project-plan-schema";
 import type { ChatProjectPlan } from "./use-flawiusz-chat";
+import { ProjectPlanEditor } from "./project-plan-editor";
 
-export function ProjectPlanCard({ draft, onCreate, onOpen }: { draft: ChatProjectPlan; onCreate: () => void; onOpen?: () => void }) {
+export function ProjectPlanCard({ draft, onCreate, onOpen, onEdit }: {
+  draft: ChatProjectPlan;
+  onCreate: () => void;
+  onOpen?: () => void;
+  onEdit: (edit: ProjectPlanProposal) => void;
+}) {
   const { plan, people } = draft;
+  const [assignees, setAssignees] = useState<(ProjectPlanProposal["people"][number] & { username?: string })[] | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  async function edit() {
+    setLoading(true);
+    setError("");
+    try {
+      const result = await listProjectPlanAssignees();
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      const availableIds = new Set(result.people.map(({ id }) => id));
+      setAssignees([...result.people, ...people.filter(({ id }) => !availableIds.has(id))]);
+    } catch {
+      setError("The plan editor could not open. Try again.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  if (assignees && !draft.savedId) return <section className="flawiusz-project-plan">
+    <h3>Edit project plan</h3>
+    <ProjectPlanEditor plan={plan} assignees={assignees} onCancel={() => setAssignees(null)} onSave={(updated) => {
+      onEdit(updated);
+      setAssignees(null);
+    }} />
+  </section>;
+
   return <section className="flawiusz-project-plan">
     <h3>{plan.name}</h3>
     {plan.description && <p>{plan.description}</p>}
@@ -19,8 +58,12 @@ export function ProjectPlanCard({ draft, onCreate, onOpen }: { draft: ChatProjec
       </li>)}</ol>
     </details>
     {draft.error && <p role="alert" className="flawiusz-error">{draft.error}</p>}
+    {error && <p role="alert" className="flawiusz-error">{error}</p>}
     {draft.savedId
       ? <Link className="secondary-button" href={`/?project=${draft.savedId}`} onNavigate={onOpen}>Open project</Link>
-      : <button type="button" className="primary-button" disabled={draft.saving} onClick={onCreate}>{draft.saving ? "Creating…" : "Create project"}</button>}
+      : <div className="flawiusz-plan-actions">
+        <button type="button" className="secondary-button" disabled={draft.saving || loading} onClick={() => void edit()}>{loading ? "Opening…" : "Edit plan"}</button>
+        <button type="button" className="primary-button" disabled={draft.saving || loading} onClick={onCreate}>{draft.saving ? "Creating…" : "Create project"}</button>
+      </div>}
   </section>;
 }
