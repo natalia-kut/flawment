@@ -130,6 +130,7 @@ export default function AuthForm({ mode, next }: { mode: "login" | "register"; n
         {state.error && <p className="form-error" role="alert">{state.error}</p>}
         <button className={"primary-button " + styles.submit} disabled={pending}>{pending ? "Please wait…" : registering ? "Create account" : "Sign in"}</button>
       </form>
+      {!registering && <p className={styles.switch}>Forgot your password? Ask an administrator for a reset link.</p>}
       <p className={styles.switch}>
         {registering ? "Already registered? " : "New here? "}
         <Link href={authHref(registering ? "/login" : "/register", next)}>{registering ? "Sign in" : "Create an account"}</Link>

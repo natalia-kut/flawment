@@ -15,6 +15,7 @@ import { closeOnBackdrop } from "@/components/ui/backdrop";
 import { OFFLINE, offlineSafe, reach } from "@/components/ui/offline";
 import { NAME_PATTERN, NAME_RULE } from "@/lib/auth/names";
 import { openModal } from "@/components/ui/use-modal";
+import { InviteDialog, PasswordLinkControl } from "./password-link";
 
 type Person = PeopleDirectory["people"][number];
 
@@ -22,6 +23,7 @@ type Person = PeopleDirectory["people"][number];
 export default function PeopleView({ directory }: { directory: PeopleDirectory }) {
   const [filter, setFilter] = useState("");
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [inviting, setInviting] = useState(false);
   const query = filter.trim().toLowerCase();
   const titleName = (id: number | null) => directory.jobTitles.find((t) => t.id === id)?.name;
   const teamName = (id: number | null) => directory.teams.find((t) => t.id === id)?.name;
@@ -30,7 +32,7 @@ export default function PeopleView({ directory }: { directory: PeopleDirectory }
   const editing = directory.people.find((p) => p.id === editingId);
 
   return <>
-    <PageHeader title="People" />
+    <PageHeader title="People" actions={<button type="button" className="primary-button" onClick={() => setInviting(true)}><span aria-hidden="true">+</span> Add person</button>} />
     <details open className={"workspace-card people-table-card " + styles.collapsible}>
       <summary><h2>Everyone <span className="role-badge">{directory.people.length}</span></h2></summary>
       {/* Outside the summary: a space typed into it would fold the card. */}
@@ -39,7 +41,7 @@ export default function PeopleView({ directory }: { directory: PeopleDirectory }
         <thead><tr><th scope="col">Person</th><th scope="col">Job title</th><th scope="col">Team</th><th scope="col"><span className="visually-hidden">Actions</span></th></tr></thead>
         <tbody>{people.map((person) => <tr key={person.id}>
           <td><div className="member-identity"><UserAvatar id={person.id} firstName={person.first_name} lastName={person.last_name} photoVersion={person.photoVersion} size={32} />
-            <div><strong>{person.first_name} {person.last_name}</strong><small>{person.email}</small></div></div></td>
+            <div><strong>{person.first_name} {person.last_name}</strong>{person.invited && <span className="role-badge" title="Has not set a password yet">Invited</span>}<small>{person.email}</small></div></div></td>
           <td>{titleName(person.job_title_id) ?? <span className="muted-value">Not set</span>}</td>
           <td>{person.role === "SUPER_ADMIN" ? <span className="role-badge">Administrator</span>
             : <>{teamName(person.team_id) ?? <span className="muted-value">No team</span>}{person.team_lead && <span className="role-badge lead-badge">Lead</span>}</>}</td>
@@ -49,6 +51,7 @@ export default function PeopleView({ directory }: { directory: PeopleDirectory }
       </table>}
     </details>
     <JobTitles directory={directory} />
+    {inviting && <InviteDialog directory={directory} onClose={() => setInviting(false)} />}
     {editing && <EditPerson key={editing.id} person={editing} directory={directory} onClose={() => setEditingId(null)} />}
   </>;
 }
@@ -129,6 +132,7 @@ export function EditPerson({ person, directory, onClose }: { person: Person; dir
           </div>
         </fieldset>
       </form>
+      <PasswordLinkControl userId={person.id} firstName={person.first_name} invited={person.invited} />
     </div>
   </dialog>;
 }

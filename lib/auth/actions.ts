@@ -7,6 +7,7 @@ import { ApiTokenError, createApiToken, deleteAllApiTokens, deleteApiToken } fro
 import { registerAccount, authenticate, changePassword } from "./service";
 import { createSession, currentSessionHash, currentUser, deleteSession, endOtherSessions, SESSION_ENDED } from "./session";
 import { safeReturnPath } from "./return-path";
+import { createPasswordLink, inviteAccount, PasswordLinkError, setPasswordFromLink } from "./password-links";
 
 export type AuthState = { error?: string };
 export async function register(_state: AuthState, data: FormData): Promise<AuthState> {
@@ -77,4 +78,39 @@ export async function deleteApiTokenAction(id: number): Promise<{ error?: string
   await deleteApiToken(user.id, id);
   revalidatePath("/");
   return {};
+}
+
+export type PasswordLinkState = { error?: string; token?: string; kind?: "INVITE" | "RESET"; expires?: string; name?: string };
+const linkState = ({ token, kind, expires_at }: { token: string; kind: "INVITE" | "RESET"; expires_at: Date }) => ({ token, kind, expires: expires_at.toISOString() });
+
+/** A super admin creates an account and gets the link that lets its owner set a password. */
+export async function inviteAction(_state: PasswordLinkState, data: FormData): Promise<PasswordLinkState> {
+  const actor = await currentUser();
+  if (!actor) return { error: SESSION_ENDED };
+  try {
+    const link = await inviteAccount(actor, data);
+    revalidatePath("/");
+    return { ...linkState(link), name: String(data.get("first_name") ?? "").trim() };
+  } catch (error) {
+    return { error: actionError(error, PasswordLinkError, "The account could not be created. Please try again.") };
+  }
+}
+
+/** A super admin makes a new one-time link for someone: a reset, or the invitation again. */
+export async function passwordLinkAction(userId: number): Promise<PasswordLinkState> {
+  const actor = await currentUser();
+  if (!actor) return { error: SESSION_ENDED };
+  try {
+    return linkState(await createPasswordLink(actor, userId));
+  } catch (error) {
+    return { error: actionError(error, PasswordLinkError, "The link could not be created. Please try again.") };
+  }
+}
+
+/** Sets a password from a one-time link, then signs the person in here. */
+export async function setPasswordAction(_state: AuthState, data: FormData): Promise<AuthState> {
+  const result = await setPasswordFromLink(data);
+  if ("error" in result) return { error: result.error };
+  await createSession(result.userId);
+  redirect("/");
 }
