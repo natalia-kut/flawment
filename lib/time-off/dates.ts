@@ -4,7 +4,7 @@
  * never on local times, which would shift a day across time zones.
  */
 
-/** Today in the workspace's time zone, as "YYYY-MM-DD". */
+/** Today in the workspace's time zone, as "YYYY-MM-DD"; `now` is for tests and for "today as of" a given moment. */
 export function workspaceToday(now = new Date()) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Warsaw", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
 }
@@ -79,6 +79,7 @@ export function daysUntilBirthday(birthDate: string, today: string) {
 }
 
 /** The calendar day of a moment in the workspace time zone, as "YYYY-MM-DD". */
+/** The workspace day something happened on: a timestamp from the database, an expiry. */
 export const workspaceDay = (date: Date) => workspaceToday(date);
 
 /**

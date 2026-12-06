@@ -9,9 +9,9 @@ export type Insight = { key: string; tone: "critical" | "warning" | "good"; subj
 const NOT_STARTED_DAYS = 7;
 const DUE_DAYS = 14;
 
-/** "A", "A and B", "A, B and 3 more". */
-export function listTitles(tasks: DocumentTask[], shown = 2) {
-  const titles = tasks.slice(0, shown).map((task) => `“${task.title}”`);
+/** "A", "A and B", "A, B and 3 more"; with `owners`, each title says whose it is. */
+export function listTitles(tasks: DocumentTask[], shown = 2, owners = false) {
+  const titles = tasks.slice(0, shown).map((task) => `“${task.title}”` + (owners ? ` (${task.assignee?.name ?? "unassigned"})` : ""));
   const more = tasks.length - titles.length;
   if (more > 0) return `${titles.join(", ")} and ${more} more`;
   return titles.length > 1 ? `${titles.slice(0, -1).join(", ")} and ${titles.at(-1)}` : titles.join("");
@@ -61,14 +61,14 @@ export function projectInsights(project: DocumentProject, today: string): Insigh
   }
   if (overdue.length > 0) {
     insights.push({ key: "overdue", tone: "critical", subject: `${plural(overdue.length, "task")} past the deadline:`,
-      text: `${listTitles(overdue)}. ${overdue.length > 1 ? "The oldest is" : "It is"} ${plural(-inDays(overdue[0]), "day")} late.` });
+      text: `${listTitles(overdue, 2, true)}. ${overdue.length > 1 ? "The oldest is" : "It is"} ${plural(-inDays(overdue[0]), "day")} late.` });
   }
   // Unowned work has its own sentence below.
   const notStarted = open.filter((task) => task.assignee && task.status === "TO_DO" && isHighPriority(task) && inDays(task) >= 0 && inDays(task) <= NOT_STARTED_DAYS);
   for (const task of notStarted) {
     const days = inDays(task);
     insights.push({ key: `not-started-${task.id}`, tone: "critical", subject: task.title,
-      text: `is ${task.priority === "URGENT" ? "urgent" : "high priority"}, due ${days === 0 ? "today" : `in ${plural(days, "day")}`} and not started yet.` });
+      text: `is ${task.priority === "URGENT" ? "urgent" : "high priority"}, due ${days === 0 ? "today" : `in ${plural(days, "day")}`}, and ${task.assignee!.name} has not started it yet.` });
   }
   insights.push(...teamPlan(project, today).conflicts.map(conflictInsight));
 
