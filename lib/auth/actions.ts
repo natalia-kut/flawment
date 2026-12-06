@@ -7,6 +7,10 @@ import { ApiTokenError, createApiToken, deleteAllApiTokens, deleteApiToken } fro
 import { registerAccount, authenticate, changePassword } from "./service";
 import { createSession, currentSessionHash, currentUser, deleteSession, endOtherSessions, SESSION_ENDED } from "./session";
 import { safeReturnPath } from "./return-path";
+import { cancelInvitation, createPasswordLink, inviteAccount, PasswordLinkError, setPasswordFromLink } from "./password-links";
+import { appUrl } from "@/lib/app-url";
+import { mailConfigured, sendMail } from "@/lib/mail/send";
+import { passwordLinkMail } from "@/lib/mail/password-link-mail";
 
 export type AuthState = { error?: string };
 export async function register(_state: AuthState, data: FormData): Promise<AuthState> {
@@ -77,4 +81,75 @@ export async function deleteApiTokenAction(id: number): Promise<{ error?: string
   await deleteApiToken(user.id, id);
   revalidatePath("/");
   return {};
+}
+
+export type PasswordLinkState = {
+  error?: string; token?: string; kind?: "INVITE" | "RESET"; expires?: string; name?: string;
+  /** The address the link was emailed to; `mailFailed` when sending was tried and failed. */
+  emailedTo?: string; mailFailed?: boolean;
+};
+type IssuedLink = { token: string; kind: "INVITE" | "RESET"; expires_at: Date; email: string; first_name: string; username: string };
+
+/**
+ * Emails the link when SMTP is set up. The admin sees the link either way, so a mail
+ * server that is down only means passing it on by hand.
+ */
+async function deliver(link: IssuedLink): Promise<PasswordLinkState> {
+  const state: PasswordLinkState = { token: link.token, kind: link.kind, expires: link.expires_at.toISOString(), name: link.first_name };
+  if (!mailConfigured()) return state;
+  try {
+    await sendMail(passwordLinkMail({
+      kind: link.kind, to: link.email, firstName: link.first_name, username: link.username,
+      url: `${appUrl()}/set-password?token=${link.token}`, expires: link.expires_at,
+    }));
+    return { ...state, emailedTo: link.email };
+  } catch (error) {
+    console.error("The password link email could not be sent.", error);
+    return { ...state, mailFailed: true };
+  }
+}
+
+/** A super admin creates an account and gets the link that lets its owner set a password. */
+export async function inviteAction(_state: PasswordLinkState, data: FormData): Promise<PasswordLinkState> {
+  const actor = await currentUser();
+  if (!actor) return { error: SESSION_ENDED };
+  try {
+    const link = await inviteAccount(actor, data);
+    revalidatePath("/");
+    return await deliver(link);
+  } catch (error) {
+    return { error: actionError(error, PasswordLinkError, "The account could not be created. Please try again.") };
+  }
+}
+
+/** A super admin makes a new one-time link for someone: a reset, or the invitation again. */
+export async function passwordLinkAction(userId: number): Promise<PasswordLinkState> {
+  const actor = await currentUser();
+  if (!actor) return { error: SESSION_ENDED };
+  try {
+    return await deliver(await createPasswordLink(actor, userId));
+  } catch (error) {
+    return { error: actionError(error, PasswordLinkError, "The link could not be created. Please try again.") };
+  }
+}
+
+/** A super admin takes back an invitation: the unused account and its link are deleted. */
+export async function cancelInvitationAction(userId: number): Promise<{ error?: string }> {
+  const actor = await currentUser();
+  if (!actor) return { error: SESSION_ENDED };
+  try {
+    await cancelInvitation(actor, userId);
+  } catch (error) {
+    return { error: actionError(error, PasswordLinkError, "The invitation could not be revoked. Please try again.") };
+  }
+  revalidatePath("/");
+  return {};
+}
+
+/** Sets a password from a one-time link, then signs the person in here. */
+export async function setPasswordAction(_state: AuthState, data: FormData): Promise<AuthState> {
+  const result = await setPasswordFromLink(data);
+  if ("error" in result) return { error: result.error };
+  await createSession(result.userId);
+  redirect("/");
 }

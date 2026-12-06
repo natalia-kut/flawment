@@ -33,7 +33,7 @@ try {
   }
 
   run(process.execPath, [npm, "ci"]);
-  run("docker", ["compose", "up", "-d", "--wait", "--wait-timeout", "120", "db"]);
+  run("docker", ["compose", "up", "-d", "--wait", "--wait-timeout", "120", "db", "mail"]);
   run(process.execPath, [npm, "run", "db:deploy"]);
   run(process.execPath, [npm, "run", "db:generate"]);
   run(process.execPath, [npm, "run", "db:seed:admin"]);

@@ -11,7 +11,9 @@ Try it at [flawment.vercel.app](https://flawment.vercel.app).
   comments and files.
 - **Documents:** written from a project's live data, with a pace forecast, a stage
   roadmap and a team plan.
-- **People and teams:** profiles, statuses, job titles and time off.
+- **People and teams:** profiles, statuses, job titles and time off. Anyone can
+  register, or an administrator adds a person, who gets an email with a one-time link
+  to set their password; the same kind of link resets a forgotten one.
 - **Flawiusz:** an AI assistant that answers questions about projects, deadlines and
   the team, and creates document templates.
 - **Notifications and integrations:** a notification bell, Slack and Discord channels
@@ -30,6 +32,8 @@ Try it at [flawment.vercel.app](https://flawment.vercel.app).
 | ![Task page with a file, a discussion and the details panel](.github/screenshots/task.webp) | ![Weekly update generated from a project's data](.github/screenshots/documents.webp) |
 | **Notifications** | **Slack and Discord** |
 | ![The notification bell open over the dashboard, with unread comments, status changes and a reminder](.github/screenshots/notifications.webp) | ![A project's Integrations tab with a Discord and a Slack channel](.github/screenshots/integrations.webp) |
+| **Adding a person** | **Setting a password from the link** |
+| ![The People page's Add a person dialog showing the one-time link to send to the new person](.github/screenshots/invite.webp) | ![The page the link opens, where the new person chooses a password](.github/screenshots/set-password.webp) |
 
 Shown with the sample data from `npm run db:seed`.
 
@@ -54,10 +58,12 @@ npm run bootstrap
 npm run dev
 ```
 
-Bootstrap installs dependencies, creates `.env`, starts PostgreSQL in Docker, applies
+Bootstrap installs dependencies, creates `.env`, starts PostgreSQL and Mailpit in Docker, applies
 migrations and adds an administrator; it is safe to rerun. Open
 [http://localhost:3000](http://localhost:3000) and register, or sign in as the local
 administrator: `admin@flawment.local` / `FlawmentAdmin123!`.
+Email the app sends locally (invitations, password links) lands in Mailpit at
+[http://localhost:8025](http://localhost:8025).
 
 For sample projects and people, run `npm run db:seed` before anyone registers (it skips
 a database that already has users); the sample

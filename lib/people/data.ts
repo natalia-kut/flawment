@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import type { Actor } from "@/lib/rbac";
+import { NO_PASSWORD } from "@/lib/auth/password-links";
 
 /** Everyone's account details for the super admin's People page; null for anyone else. */
 export async function getPeopleDirectory(actor: Actor) {
@@ -10,7 +11,7 @@ export async function getPeopleDirectory(actor: Actor) {
       orderBy: [{ role: "desc" }, { first_name: "asc" }, { last_name: "asc" }],
       select: {
         id: true, username: true, email: true, first_name: true, last_name: true, role: true, photo_updated_at: true,
-        job_title_id: true, team_id: true, team_lead: true, created_at: true,
+        job_title_id: true, team_id: true, team_lead: true, created_at: true, password: true,
       },
     }),
     prisma.jobTitle.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, can_lead: true } }),
@@ -18,8 +19,9 @@ export async function getPeopleDirectory(actor: Actor) {
   ]);
   return {
     jobTitles, teams,
-    people: people.map(({ photo_updated_at, created_at, ...person }) => ({
-      ...person, photoVersion: photo_updated_at?.toISOString() ?? null, joined: created_at.toISOString(),
+    // Only whether a password was ever set leaves the server, never the hash.
+    people: people.map(({ photo_updated_at, created_at, password, ...person }) => ({
+      ...person, invited: password === NO_PASSWORD, photoVersion: photo_updated_at?.toISOString() ?? null, joined: created_at.toISOString(),
     })),
   };
 }

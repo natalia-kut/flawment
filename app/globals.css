@@ -1057,3 +1057,14 @@ button:focus-visible, a:focus-visible, summary:focus-visible,
   select option::checkmark { color: var(--accent); }
   select option:disabled { color: var(--muted); cursor: default; }
 }
+
+/* A person's password in the super admin's edit dialog: a reset link or a new invitation. */
+.password-link-control { display: grid; gap: 8px; justify-items: start; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border); }
+.password-link-control h3 { margin: 0; font-size: 15px; }
+.password-link-control .field-help { margin: 0; }
+.password-link-control .api-token-new { justify-self: stretch; margin: 0; }
+.member-identity .role-badge { margin-left: 6px; }
+/* An emailed password link: the address itself only on request. */
+.password-link-fallback summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--accent-strong); }
+.password-link-fallback[open] summary { margin-bottom: 8px; }
+.password-link-control .text-button.danger-text { color: var(--critical); }
