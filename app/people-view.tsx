@@ -132,7 +132,7 @@ export function EditPerson({ person, directory, onClose }: { person: Person; dir
           </div>
         </fieldset>
       </form>
-      <PasswordLinkControl userId={person.id} firstName={person.first_name} invited={person.invited} />
+      <PasswordLinkControl userId={person.id} firstName={person.first_name} invited={person.invited} onRemoved={onClose} />
     </div>
   </dialog>;
 }

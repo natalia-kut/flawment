@@ -5,7 +5,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { prisma } from "../../lib/prisma";
 import { authenticate } from "../../lib/auth/service";
 import { hashPassword, verifyPassword } from "../../lib/auth/password";
-import { createPasswordLink, findPasswordLink, inviteAccount, NO_PASSWORD, setPasswordFromLink } from "../../lib/auth/password-links";
+import { cancelInvitation, createPasswordLink, findPasswordLink, inviteAccount, NO_PASSWORD, setPasswordFromLink } from "../../lib/auth/password-links";
 
 function form(values: Record<string, string>) {
   const data = new FormData();
@@ -49,6 +49,29 @@ test("a super admin invites someone, who sets their own password once from the l
     if (invitedId) await prisma.user.delete({ where: { id: invitedId } });
     await prisma.team.delete({ where: { id: team.id } });
     await prisma.user.deleteMany({ where: { id: { in: [admin.id, plain.id] } } });
+  }
+});
+
+test("an invitation can be revoked until the person sets a password", async () => {
+  const prefix = "cancel-" + randomUUID().slice(0, 8);
+  const admin = await prisma.user.create({ data: { username: prefix + "-admin", email: prefix + "-admin@example.test", password: NO_PASSWORD, first_name: "Ada", last_name: "Admin", role: "SUPER_ADMIN" } });
+  const ids: number[] = [admin.id];
+  try {
+    const invite = (who: string) => inviteAccount(admin, form({ first_name: "Iga", last_name: "Nowak", email: `${prefix}-${who}@example.test`, username: `${prefix}-${who}` }));
+    const unused = await invite("unused");
+    ids.push(unused.userId);
+    await assert.rejects(cancelInvitation({ id: unused.userId, role: "USER" }, unused.userId), /Only administrators/);
+    await cancelInvitation(admin, unused.userId);
+    assert.equal(await prisma.user.count({ where: { id: unused.userId } }), 0);
+    assert.equal(await findPasswordLink(unused.token), null, "the link stops working");
+
+    const joined = await invite("joined");
+    ids.push(joined.userId);
+    await setPasswordFromLink(form({ token: joined.token, password: "joined password 1", confirm_password: "joined password 1" }));
+    await assert.rejects(cancelInvitation(admin, joined.userId), /already set a password/);
+    await assert.rejects(cancelInvitation(admin, admin.id), /already set a password/, "never an administrator");
+  } finally {
+    await prisma.user.deleteMany({ where: { id: { in: ids } } });
   }
 });
 

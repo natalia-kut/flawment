@@ -1,7 +1,8 @@
 "use client";
 
 import { startTransition, useActionState, useEffect, useRef, useState } from "react";
-import { inviteAction, passwordLinkAction, type PasswordLinkState } from "@/lib/auth/actions";
+import { cancelInvitationAction, inviteAction, passwordLinkAction, type PasswordLinkState } from "@/lib/auth/actions";
+import { useConfirm } from "@/components/ui/confirm";
 import type { PeopleDirectory } from "@/lib/people/data";
 import { NAME_PATTERN, NAME_RULE } from "@/lib/auth/names";
 import { submitInPlace } from "@/components/ui/submit-in-place";
@@ -17,10 +18,11 @@ export function PasswordLinkBox({ link, name }: { link: PasswordLinkState; name?
   const [copied, setCopied] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   // It appears at the foot of a dialog that may scroll: show all of it, down to the dialog's own margin.
-  useEffect(() => {
+  const reveal = () => {
     const dialog = ref.current?.closest("dialog");
     if (dialog) dialog.scrollTo({ top: dialog.scrollHeight, behavior: "smooth" });
-  }, [link.token]);
+  };
+  useEffect(reveal, [link.token]);
   if (!link.token) return null;
   const url = `${window.location.origin}/set-password?token=${link.token}`;
   const until = new Date(link.expires!).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -28,23 +30,50 @@ export function PasswordLinkBox({ link, name }: { link: PasswordLinkState; name?
   async function copy() {
     try { await navigator.clipboard.writeText(url); setCopied(true); } catch { setCopied(false); }
   }
+  const value = <div className="api-token-value">
+    <code>{url}</code>
+    <button type="button" className="secondary-button" onClick={copy}>{copied ? "Copied" : "Copy"}</button>
+  </div>;
+  const invite = link.kind === "INVITE";
+  const lets = invite ? "choose a password and sign in" : "choose a new password";
+  const meanwhile = invite ? "" : " Their current password works until they do.";
+  // Emailed: the link is kept out of the way, for when the email does not arrive.
+  if (link.emailedTo) return <div ref={ref} className="api-token-new" role="status">
+    <p>Emailed {who} ({link.emailedTo}) a link to {lets}. It works once, until {until}.{meanwhile}</p>
+    <details className="password-link-fallback" onToggle={(e) => { if (e.currentTarget.open) reveal(); }}>
+      <summary>Email didn&rsquo;t arrive? Show the link</summary>
+      {value}
+    </details>
+  </div>;
   return <div ref={ref} className="api-token-new" role="status">
-    <p>{link.emailedTo ? <>Emailed to {link.emailedTo}. </> : link.mailFailed ? <>The email could not be sent. </> : null}
-      {link.kind === "INVITE"
-        ? `${link.emailedTo ? "If it does not arrive, send" : "Send"} this link to ${who}: it lets them choose a password and sign in.`
-        : `${link.emailedTo ? "If it does not arrive, send" : "Send"} this link to ${who}: it lets them choose a new password. Their current one works until then.`}
-      {` It works once, until ${until}, and will not be shown again.`}</p>
-    <div className="api-token-value">
-      <code>{url}</code>
-      <button type="button" className="secondary-button" onClick={copy}>{copied ? "Copied" : "Copy"}</button>
-    </div>
+    <p>{link.mailFailed && "The email could not be sent. "}
+      {`Send this link to ${who}: it lets them ${lets}. It works once, until ${until}, and will not be shown again.${meanwhile}`}</p>
+    {value}
   </div>;
 }
 
 /** In the edit dialog: a reset link for someone who forgot their password, or a new invitation. */
-export function PasswordLinkControl({ userId, firstName, invited }: { userId: number; firstName: string; invited: boolean }) {
+export function PasswordLinkControl({ userId, firstName, invited, onRemoved }: {
+  userId: number; firstName: string; invited: boolean;
+  /** After the invitation was revoked and the account is gone. */
+  onRemoved: () => void;
+}) {
   const [link, setLink] = useState<PasswordLinkState>({});
   const [pending, setPending] = useState(false);
+  const ask = useConfirm();
+  async function cancel() {
+    if (!await ask({
+      title: `Revoke ${firstName}'s invitation?`,
+      message: "Their account is deleted and the link stops working. Projects they were added to and tasks assigned to them lose them. You can invite them again later.",
+      confirm: "Revoke invitation",
+    })) return;
+    setPending(true);
+    startTransition(async () => {
+      const result = await reach(() => cancelInvitationAction(userId), { error: OFFLINE });
+      setPending(false);
+      if (result.error) setLink({ error: result.error }); else onRemoved();
+    });
+  }
   function create() {
     setPending(true);
     startTransition(async () => {
@@ -60,8 +89,9 @@ export function PasswordLinkControl({ userId, firstName, invited }: { userId: nu
     {link.error && <p className="form-error" role="alert">{link.error}</p>}
     {link.token ? <PasswordLinkBox link={link} name={firstName} />
       : <button type="button" className="secondary-button" disabled={pending} onClick={create}>
-        {pending ? "Creating…" : invited ? "Generate invitation link" : "Generate new password link"}
+        {pending ? "Please wait…" : invited ? "Generate invitation link" : "Generate new password link"}
       </button>}
+    {invited && <button type="button" className="text-button danger-text" disabled={pending} onClick={cancel}>Revoke invitation</button>}
   </section>;
 }
 

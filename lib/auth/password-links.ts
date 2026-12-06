@@ -80,6 +80,26 @@ export async function createPasswordLink(actor: Actor, userId: number) {
   return { email, first_name, username, ...await issueLink(userId, user.password === NO_PASSWORD ? "INVITE" : "RESET") };
 }
 
+/**
+ * A super admin takes back an invitation: the account, which never had a password, is
+ * deleted with its link, so the link stops working. Accounts in use cannot be removed here.
+ */
+export async function cancelInvitation(actor: Actor, userId: number) {
+  requireAdmin(actor);
+  if (!Number.isSafeInteger(userId)) throw new PasswordLinkError("Choose a person.");
+  try {
+    // The condition is part of the delete, so someone setting their password at that moment keeps the account.
+    const { count } = await prisma.user.deleteMany({ where: { id: userId, password: NO_PASSWORD, role: "USER" } });
+    if (!count) throw new PasswordLinkError("They have already set a password, so the invitation cannot be revoked.");
+  } catch (error) {
+    // Work that cannot be unlinked from them (a project they own, a task they created).
+    if (error && typeof error === "object" && "code" in error && error.code === "P2003") {
+      throw new PasswordLinkError("They already have work in Flawment, so the account cannot be deleted.");
+    }
+    throw error;
+  }
+}
+
 /** What the link's page shows: whose it is, or null when it is unknown, used or expired. */
 export async function findPasswordLink(token: unknown) {
   if (typeof token !== "string" || !TOKEN.test(token)) return null;

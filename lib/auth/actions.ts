@@ -7,7 +7,7 @@ import { ApiTokenError, createApiToken, deleteAllApiTokens, deleteApiToken } fro
 import { registerAccount, authenticate, changePassword } from "./service";
 import { createSession, currentSessionHash, currentUser, deleteSession, endOtherSessions, SESSION_ENDED } from "./session";
 import { safeReturnPath } from "./return-path";
-import { createPasswordLink, inviteAccount, PasswordLinkError, setPasswordFromLink } from "./password-links";
+import { cancelInvitation, createPasswordLink, inviteAccount, PasswordLinkError, setPasswordFromLink } from "./password-links";
 import { appUrl } from "@/lib/app-url";
 import { mailConfigured, sendMail } from "@/lib/mail/send";
 import { passwordLinkMail } from "@/lib/mail/password-link-mail";
@@ -131,6 +131,19 @@ export async function passwordLinkAction(userId: number): Promise<PasswordLinkSt
   } catch (error) {
     return { error: actionError(error, PasswordLinkError, "The link could not be created. Please try again.") };
   }
+}
+
+/** A super admin takes back an invitation: the unused account and its link are deleted. */
+export async function cancelInvitationAction(userId: number): Promise<{ error?: string }> {
+  const actor = await currentUser();
+  if (!actor) return { error: SESSION_ENDED };
+  try {
+    await cancelInvitation(actor, userId);
+  } catch (error) {
+    return { error: actionError(error, PasswordLinkError, "The invitation could not be revoked. Please try again.") };
+  }
+  revalidatePath("/");
+  return {};
 }
 
 /** Sets a password from a one-time link, then signs the person in here. */

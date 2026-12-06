@@ -1064,3 +1064,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible,
 .password-link-control .field-help { margin: 0; }
 .password-link-control .api-token-new { justify-self: stretch; margin: 0; }
 .member-identity .role-badge { margin-left: 6px; }
+/* An emailed password link: the address itself only on request. */
+.password-link-fallback summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--accent-strong); }
+.password-link-fallback[open] summary { margin-bottom: 8px; }
+.password-link-control .text-button.danger-text { color: var(--critical); }
