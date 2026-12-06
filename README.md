@@ -122,9 +122,13 @@ Notifications work without any setup. For the rest:
 - **Calendar feed and access tokens:** on **My profile → Sign-in & security**. Google
   Calendar fetches the feed from its own servers, so subscribing needs a public
   address (a deployment), not `localhost`.
-- **Daily deadline reminders and webhook retries** run from `/api/cron/daily`, once a
-  day on Vercel (`vercel.json`). Set `CRON_SECRET` in the Vercel project's environment
-  variables; without it the route refuses every call. Locally, set it in `.env` and call
+- **Daily deadline reminders and webhook retries** run on their own while the app is
+  running (`npm run dev` or `npm start`): reminders once a day from 6:00 Warsaw time, or
+  as soon as the app starts later that day, and webhook retries every 15 minutes. Set
+  `DAILY_JOBS=off` to turn this off. On Vercel, where the app does not keep running, its
+  cron calls `/api/cron/daily` once a day instead (`vercel.json`): set `CRON_SECRET` in the
+  Vercel project's environment variables; without it the route refuses every call. To run
+  the jobs by hand, set it in `.env` and call
   `curl -H "Authorization: Bearer <secret>" http://localhost:3000/api/cron/daily`.
 - `APP_URL` sets the address used in Slack and Discord links. On Vercel it defaults to
   the production address.
