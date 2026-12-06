@@ -15,6 +15,12 @@ import { OFFLINE, reach } from "@/components/ui/offline";
  */
 export function PasswordLinkBox({ link, name }: { link: PasswordLinkState; name?: string }) {
   const [copied, setCopied] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  // It appears at the foot of a dialog that may scroll: show all of it, down to the dialog's own margin.
+  useEffect(() => {
+    const dialog = ref.current?.closest("dialog");
+    if (dialog) dialog.scrollTo({ top: dialog.scrollHeight, behavior: "smooth" });
+  }, [link.token]);
   if (!link.token) return null;
   const url = `${window.location.origin}/set-password?token=${link.token}`;
   const until = new Date(link.expires!).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -22,7 +28,7 @@ export function PasswordLinkBox({ link, name }: { link: PasswordLinkState; name?
   async function copy() {
     try { await navigator.clipboard.writeText(url); setCopied(true); } catch { setCopied(false); }
   }
-  return <div className="api-token-new" role="status">
+  return <div ref={ref} className="api-token-new" role="status">
     <p>{link.kind === "INVITE"
       ? `Send this link to ${who}: it lets them choose a password and sign in. It works once, until ${until}, and will not be shown again.`
       : `Send this link to ${who}: it lets them choose a new password. Their current one works until then. The link works once, until ${until}, and will not be shown again.`}</p>
@@ -47,12 +53,12 @@ export function PasswordLinkControl({ userId, firstName, invited }: { userId: nu
   return <section className="password-link-control">
     <h3>Password</h3>
     <p className="field-help">{invited
-      ? `${firstName} has not set a password yet. A new invitation link replaces the previous one.`
-      : `If ${firstName} forgot their password, make a reset link and send it to them. A new link replaces the previous one.`}</p>
+      ? `${firstName} has not set a password yet. Generate a new invitation link and send it to them. Any earlier link stops working.`
+      : `Generate a link ${firstName} can use to set a new password. Any earlier link stops working.`}</p>
     {link.error && <p className="form-error" role="alert">{link.error}</p>}
     {link.token ? <PasswordLinkBox link={link} name={firstName} />
       : <button type="button" className="secondary-button" disabled={pending} onClick={create}>
-        {pending ? "Creating…" : invited ? "New invitation link" : "Create password reset link"}
+        {pending ? "Creating…" : invited ? "Generate invitation link" : "Generate new password link"}
       </button>}
   </section>;
 }
