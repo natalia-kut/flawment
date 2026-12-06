@@ -11,7 +11,10 @@ Try it at [flawment.vercel.app](https://flawment.vercel.app).
   comments and files.
 - **Documents:** written from a project's live data, with a pace forecast, a stage
   roadmap and a team plan.
-- **People and teams:** profiles, statuses, job titles and time off.
+- **People and teams:** profiles, statuses, job titles and time off. Anyone can
+  register, or an administrator adds a person, who gets an email with a one-time link
+  to set their password; the same kind of link resets a forgotten one. Accounts of
+  people who left are deactivated, not deleted, so their work keeps its author.
 - **Flawiusz:** an AI assistant that answers questions about projects, deadlines and
   the team, and creates document templates.
 - **Notifications and integrations:** a notification bell, Slack and Discord channels
@@ -30,6 +33,8 @@ Try it at [flawment.vercel.app](https://flawment.vercel.app).
 | ![Task page with a file, a discussion and the details panel](.github/screenshots/task.webp) | ![Weekly update generated from a project's data](.github/screenshots/documents.webp) |
 | **Notifications** | **Slack and Discord** |
 | ![The notification bell open over the dashboard, with unread comments, status changes and a reminder](.github/screenshots/notifications.webp) | ![A project's Integrations tab with a Discord and a Slack channel](.github/screenshots/integrations.webp) |
+| **Adding a person** | **Setting a password from the link** |
+| ![The People page's Add a person dialog showing the one-time link to send to the new person](.github/screenshots/invite.webp) | ![The page the link opens, where the new person chooses a password](.github/screenshots/set-password.webp) |
 
 Shown with the sample data from `npm run db:seed`.
 
@@ -54,10 +59,12 @@ npm run bootstrap
 npm run dev
 ```
 
-Bootstrap installs dependencies, creates `.env`, starts PostgreSQL in Docker, applies
+Bootstrap installs dependencies, creates `.env`, starts PostgreSQL and Mailpit in Docker, applies
 migrations and adds an administrator; it is safe to rerun. Open
 [http://localhost:3000](http://localhost:3000) and register, or sign in as the local
 administrator: `admin@flawment.local` / `FlawmentAdmin123!`.
+Email the app sends locally (invitations, password links) lands in Mailpit at
+[http://localhost:8025](http://localhost:8025).
 
 For sample projects and people, run `npm run db:seed` before anyone registers (it skips
 a database that already has users); the sample
@@ -117,16 +124,26 @@ Notifications work without any setup. For the rest:
   machine, so this works locally too.
 - **AI assistants (MCP):** create a token for **AI assistants** on **My profile → Sign-in &
   security**; Flawment shows the command that adds it to Claude Code. Other clients use
-  `/api/mcp` with the header `Authorization: Bearer <token>`. Read-only: projects and tasks the
-  token's owner can see.
+  `/api/mcp` with the header `Authorization: Bearer <token>`. A read token sees projects, tasks
+  and documents written from templates, as its owner does; a token that may also make changes adds
+  tasks, moves them, comments and saves templates, with the app's own permissions and notifications.
 - **Calendar feed and access tokens:** on **My profile → Sign-in & security**. Google
   Calendar fetches the feed from its own servers, so subscribing needs a public
   address (a deployment), not `localhost`.
-- **Daily deadline reminders and webhook retries** run from `/api/cron/daily`, once a
-  day on Vercel (`vercel.json`). Set `CRON_SECRET` in the Vercel project's environment
-  variables; without it the route refuses every call. Locally, set it in `.env` and call
+- **Daily deadline reminders and webhook retries** run on their own while the app is
+  running (`npm run dev` or `npm start`): reminders once a day from 6:00 Warsaw time, or
+  as soon as the app starts later that day, and webhook retries every 15 minutes. Set
+  `DAILY_JOBS=off` to turn this off. On Vercel, where the app does not keep running, its
+  cron calls `/api/cron/daily` once a day instead (`vercel.json`): set `CRON_SECRET` in the
+  Vercel project's environment variables; without it the route refuses every call. To run
+  the jobs by hand, set it in `.env` and call
   `curl -H "Authorization: Bearer <secret>" http://localhost:3000/api/cron/daily`.
-- `APP_URL` sets the address used in Slack and Discord links. On Vercel it defaults to
+- `APP_URL` sets the address used in links sent outside the app: Slack and Discord
+  messages and the emails with a password link. On Vercel it defaults to
   the production address.
 
 More in the Wiki: [Integrations](https://github.com/natalia-kut/flawment/wiki/Integrations).
+
+## Credits
+
+Flawiusz icon: [Beaver](https://www.flaticon.com/free-icon/beaver_714030) by Magnific, [Flaticon](https://www.flaticon.com).

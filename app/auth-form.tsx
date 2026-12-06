@@ -51,7 +51,7 @@ function Field({ label, name, error, onCheck, ...input }: {
   </label>;
 }
 
-export default function AuthForm({ mode, next }: { mode: "login" | "register"; next: string }) {
+export default function AuthForm({ mode, next, contact }: { mode: "login" | "register"; next: string; contact?: string }) {
   const registering = mode === "register";
   const [state, action, pending] = useActionState(registering ? register : login, {});
   const [errors, setErrors] = useState<Errors>({});
@@ -130,6 +130,8 @@ export default function AuthForm({ mode, next }: { mode: "login" | "register"; n
         {state.error && <p className="form-error" role="alert">{state.error}</p>}
         <button className={"primary-button " + styles.submit} disabled={pending}>{pending ? "Please wait…" : registering ? "Create account" : "Sign in"}</button>
       </form>
+      {!registering && <p className={styles.switch}>Forgot your password? Ask an administrator for a new password link{contact
+        ? <>: <a href={`mailto:${contact}?subject=${encodeURIComponent("New Flawment password link")}`}>{contact}</a></> : "."}</p>}
       <p className={styles.switch}>
         {registering ? "Already registered? " : "New here? "}
         <Link href={authHref(registering ? "/login" : "/register", next)}>{registering ? "Sign in" : "Create an account"}</Link>

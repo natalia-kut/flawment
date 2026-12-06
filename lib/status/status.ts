@@ -1,4 +1,4 @@
-import { addDays, workspaceToday } from "@/lib/time-off/dates";
+import { addDays, workspaceDay, workspaceToday } from "@/lib/time-off/dates";
 
 /** How long a status lasts. The server turns this into a time, so a wrong client clock cannot. */
 export const clearAfterOptions = {
@@ -60,11 +60,11 @@ export function activeStatus(row: { status_emoji: string | null; status_text: st
   const until = row.status_expires_at;
   let untilLabel: string | null = null;
   if (until) {
-    const sameDay = workspaceToday(until) === workspaceToday(now);
+    const sameDay = workspaceDay(until) === workspaceToday(now);
     // Midnight reads better as "until tomorrow" / "until Monday" than "until 00:00".
     const atMidnight = time.format(until) === "00:00";
     // A status ending at midnight lasts through the day before it: "Until end of Sunday", not "Until Monday".
-    const lastDay = addDays(workspaceToday(until), -1);
+    const lastDay = addDays(workspaceDay(until), -1);
     if (atMidnight) untilLabel = lastDay === workspaceToday(now) ? "Until end of today"
       : `Until end of ${weekday.format(new Date(lastDay + "T12:00:00Z"))}`;
     else untilLabel = sameDay ? `Until ${time.format(until)}` : `Until ${weekday.format(until)} ${time.format(until)}`;

@@ -51,7 +51,9 @@ test("an MCP client reads what the token's owner may see, and nothing else", asy
     const listed = await rpc(token, "tools/list");
     assert.equal(listed.status, 200);
     const tools = listed.body.result.tools as { name: string; annotations: { readOnlyHint: boolean } }[];
-    assert.deepEqual(tools.map((tool) => tool.name), ["get_current_date", "list_projects", "get_project", "list_tasks", "get_task"]);
+    assert.deepEqual(tools.map((tool) => tool.name), [
+      "get_current_date", "list_projects", "get_project", "list_tasks", "get_task", "get_template_format", "list_templates", "render_document",
+    ]);
     assert.ok(tools.every((tool) => tool.annotations.readOnlyHint));
 
     const projects = callResult((await rpc(token, "tools/call", { name: "list_projects", arguments: {} })).body);
@@ -64,6 +66,20 @@ test("an MCP client reads what the token's owner may see, and nothing else", asy
     const mine = callResult((await rpc(token, "tools/call", { name: "list_tasks", arguments: { mine: true } })).body);
     assert.deepEqual(mine.value.tasks.map((item: { id: number }) => item.id), [project.tasks[0].id]);
 
+    // The template format does not send an MCP client to the chat's own tools.
+    const format = (await rpc(token, "tools/call", { name: "get_template_format", arguments: {} })).body.result.content[0].text as string;
+    assert.equal(format.includes("propose_template"), false);
+    assert.match(format, /MCP cannot save templates/);
+
+    // A document from a built-in template, with the project's own data.
+    const templates = callResult((await rpc(token, "tools/call", { name: "list_templates", arguments: {} })).body);
+    assert.ok(templates.value.some((template: { id: string }) => template.id === "builtin-status-report"));
+    const document = (await rpc(token, "tools/call", { name: "render_document", arguments: { template_id: "builtin-status-report", project_id: project.id } })).body.result;
+    assert.equal(document.isError ?? false, false);
+    const markdown = JSON.parse(document.content[0].text) as string;
+    assert.ok(markdown.startsWith(`# ${prefix} site`));
+    assert.match(markdown, /Owner: Olga Mcp/);
+
     // Someone outside the project sees neither the project nor its task.
     const other = await tokenFor(outsider.id, "MCP_READ");
     const theirs = callResult((await rpc(other, "tools/call", { name: "list_projects", arguments: {} })).body);
@@ -73,11 +89,72 @@ test("an MCP client reads what the token's owner may see, and nothing else", asy
       return Boolean(body.error || body.result?.isError);
     };
     assert.ok(await refused(other, "get_task", { task_id: project.tasks[0].id }));
+    assert.ok(await refused(other, "render_document", { template_id: "builtin-status-report", project_id: project.id }));
 
     // Chat-only tools are not there, and arguments are checked.
     assert.ok(await refused(token, "ask_project", {}));
     assert.ok(await refused(token, "get_task", { task_id: "12" }));
   } finally {
+    await prisma.project.deleteMany({ where: { name: { startsWith: prefix } } });
+    await prisma.user.deleteMany({ where: { username: { startsWith: prefix } } });
+    await prisma.$disconnect();
+  }
+});
+
+test("a token that allows changes adds tasks, moves them, comments and saves templates, as the app would", async () => {
+  const prefix = "mcpw-test-" + randomUUID().slice(0, 8);
+  try {
+    const person = (name: string) => prisma.user.create({ data: {
+      username: prefix + name, email: `${prefix}${name}@example.test`, password: "x", first_name: name, last_name: "Mcp",
+    } });
+    const owner = await person("Olga");
+    const helper = await person("Wit");
+    const outsider = await person("Ula");
+    const project = await prisma.project.create({ data: {
+      name: prefix + " site", start_date: new Date("2026-01-01"), owner_id: owner.id,
+      memberships: { create: [{ user_id: owner.id, role: "OWNER" }, { user_id: helper.id, role: "CONTRIBUTOR" }] },
+    } });
+    const ownerToken = await tokenFor(owner.id, "MCP_WRITE");
+    const helperToken = await tokenFor(helper.id, "MCP_WRITE");
+    const readOnly = await tokenFor(owner.id, "MCP_READ");
+    const call = async (token: string, name: string, args: object) => {
+      const { body } = await rpc(token, "tools/call", { name, arguments: args });
+      const error = body.error?.message ?? (body.result?.isError ? body.result.content[0].text : null);
+      return error ? { error: error as string } : { value: JSON.parse(body.result.content[0].text) };
+    };
+
+    // Changing includes reading; a read-only token sees no write tool and cannot call one.
+    const tools = (await rpc(ownerToken, "tools/list")).body.result.tools as { name: string; annotations: { readOnlyHint: boolean } }[];
+    assert.ok(["create_task", "update_task_status", "add_comment", "save_template", "list_tasks"].every((name) => tools.some((tool) => tool.name === name)));
+    assert.equal(tools.find((tool) => tool.name === "create_task")!.annotations.readOnlyHint, false);
+    assert.equal(((await rpc(readOnly, "tools/list")).body.result.tools as { name: string }[]).some((tool) => tool.name === "create_task"), false);
+    assert.ok((await call(readOnly, "create_task", { project_id: project.id, title: "Nope" })).error);
+
+    // A task, assigned through the same service as the app: the assignee is notified.
+    const created = await call(ownerToken, "create_task", { project_id: project.id, title: "Write the release notes", assignee_id: helper.id, deadline: "2026-12-20" });
+    const taskId = created.value.id as number;
+    assert.equal((await prisma.task.findUniqueOrThrow({ where: { id: taskId } })).assigned_to, helper.id);
+    assert.equal(await prisma.notification.count({ where: { user_id: helper.id, type: "TASK_ASSIGNED", task_id: taskId } }), 1);
+
+    // The app's rules hold: a contributor assigns only to themselves, an outsider adds nothing.
+    assert.equal((await call(helperToken, "create_task", { project_id: project.id, title: "For Olga", assignee_id: owner.id })).error, "You can assign tasks only to yourself.");
+    assert.match((await call(await tokenFor(outsider.id, "MCP_WRITE"), "create_task", { project_id: project.id, title: "Mine" })).error!, /permission/);
+
+    // Moving a task and commenting on it, as the assignee: the creator hears of both.
+    assert.deepEqual((await call(helperToken, "update_task_status", { task_id: taskId, status: "IN_PROGRESS" })).value, { id: taskId, status: "IN_PROGRESS" });
+    assert.equal((await prisma.task.findUniqueOrThrow({ where: { id: taskId } })).status, "IN_PROGRESS");
+    assert.ok((await call(helperToken, "add_comment", { task_id: taskId, body: "Drafted, **review** please." })).value.id);
+    assert.equal(await prisma.notification.count({ where: { user_id: owner.id, task_id: taskId, type: { in: ["TASK_STATUS", "TASK_COMMENT"] } } }), 2);
+
+    // A template, saved for the project.
+    const saved = await call(ownerToken, "save_template", {
+      name: prefix + " email", project_id: project.id, blocks: [{ id: "intro", type: "text", text: "Status: {{scheduleHealth}}." }],
+    });
+    const template = await prisma.documentTemplate.findFirstOrThrow({ where: { owner_id: owner.id, name: prefix + " email" } });
+    assert.equal(saved.value.id, `custom-${template.id}`);
+    assert.equal(template.project_id, project.id);
+  } finally {
+    await prisma.documentTemplate.deleteMany({ where: { name: { startsWith: prefix } } });
     await prisma.project.deleteMany({ where: { name: { startsWith: prefix } } });
     await prisma.user.deleteMany({ where: { username: { startsWith: prefix } } });
     await prisma.$disconnect();

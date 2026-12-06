@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { getCurrentDate } from "./date";
 import type { FlawiuszTool, ToolContext, ToolResult } from "./define";
-import { getTemplateFormat, listTemplates, proposeTemplate, saveTemplateTool } from "./documents";
+import { getTemplateFormat, listTemplates, proposeTemplate, renderDocument, saveTemplateTool } from "./documents";
 import { askProject, listProjects } from "./projects";
 import { findPlanningCandidates, getProject, getTask, listTasks, proposeProjectPlan } from "./workspace";
 
@@ -20,6 +20,7 @@ export const flawiuszTools: FlawiuszTool[] = [
   proposeProjectPlan,
   askProject,
   listTemplates,
+  renderDocument,
   proposeTemplate,
   saveTemplateTool,
 ];
@@ -27,16 +28,20 @@ export const flawiuszTools: FlawiuszTool[] = [
 export async function runTool(name: string, args: unknown, context: ToolContext): Promise<ToolResult> {
   const tool = flawiuszTools.find((candidate) => candidate.name === name);
   if (!tool) return { ok: false, error: `Unknown tool ${name}.` };
+  return runDefinedTool(tool, args, context);
+}
 
+/** Checks the arguments and runs the tool; also for tools outside Flawiusz's list (MCP's own). */
+export async function runDefinedTool(tool: FlawiuszTool, args: unknown, context: ToolContext): Promise<ToolResult> {
   const parsed = tool.input.safeParse(args ?? {});
   if (!parsed.success) {
-    return { ok: false, error: `Invalid arguments, so nothing was done. Fix them and call ${name} again:\n${z.prettifyError(parsed.error)}` };
+    return { ok: false, error: `Invalid arguments, so nothing was done. Fix them and call ${tool.name} again:\n${z.prettifyError(parsed.error)}` };
   }
 
   try {
     return await tool.run(parsed.data, context);
   } catch (error) {
-    console.error(`Flawiusz tool ${name} failed`, error);
+    console.error(`Tool ${tool.name} failed`, error);
     return { ok: false, error: "The tool failed unexpectedly. Try again." };
   }
 }

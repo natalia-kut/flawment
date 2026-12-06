@@ -83,11 +83,12 @@ function CommentItem({ comment, canDelete, onReply }: { comment: Comment; canDel
   }
   return <article className={styles.comment} aria-label={"Comment by " + name} aria-busy={pending}>
     <PersonButton id={author.id} name={name} decorative>
-      <UserAvatar id={author.id ?? 0} firstName={author.firstName} lastName={author.lastName} photoVersion={author.photoVersion} size={comment.isReply ? 30 : 36} />
+      <UserAvatar id={author.id ?? 0} firstName={author.firstName} lastName={author.lastName} photoVersion={author.photoVersion} size={comment.isReply ? 30 : 36} deactivated={author.deactivated} />
     </PersonButton>
     <div className={styles.commentBody}>
       <div className={styles.commentHeading}>
         <PersonButton id={author.id} name={name}><strong>{name}</strong></PersonButton>
+        {author.deactivated && <span title="This account was deactivated">· deactivated</span>}
         <time dateTime={comment.postedIso}>{comment.postedAt}</time>
         {comment.editedAt && <span title={"Edited " + comment.editedAt}>· edited</span>}
         {!editing && canDelete && <span className={styles.commentActions}>

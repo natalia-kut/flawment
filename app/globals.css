@@ -599,6 +599,7 @@ input[type=date]::-webkit-calendar-picker-indicator:hover { background-color: va
 .event-chip:has(input:checked) .event-check { display: block; }
 .event-chip:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 .event-chips:disabled .event-chip { cursor: wait; opacity: .7; }
+.event-chip:has(input:disabled) { cursor: default; }
 .webhook-empty { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 14px; }
 .webhook-service { display: flex; align-items: flex-start; gap: 14px; padding: 16px; border: 1px solid var(--border); border-radius: 12px; }
 .webhook-service p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
@@ -1009,8 +1010,6 @@ button:focus-visible, a:focus-visible, summary:focus-visible,
 /* My profile: access tokens for MCP clients and calendar feeds. */
 .workspace-form.api-token-form { margin-top: 0; }
 .api-token-form .muted-value { margin: 0; font-size: 12.5px; }
-.api-token-scopes { display: grid; gap: 6px; margin: 0; padding: 0; border: 0; }
-.api-token-scopes legend { margin-bottom: 6px; font-size: 13px; font-weight: 600; }
 .api-tokens-card .text-button { padding: 0; font: inherit; font-size: 13px; font-weight: 600; }
 .api-tokens-card .text-button.danger-text { color: var(--critical); }
 .api-token-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
@@ -1057,3 +1056,23 @@ button:focus-visible, a:focus-visible, summary:focus-visible,
   select option::checkmark { color: var(--accent); }
   select option:disabled { color: var(--muted); cursor: default; }
 }
+
+/* A person's password in the super admin's edit dialog: a reset link or a new invitation. */
+.password-link-control { display: grid; gap: 8px; justify-items: start; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border); }
+.password-link-control h3 { margin: 0; font-size: 15px; }
+.password-link-control .field-help { margin: 0; }
+.password-link-control .api-token-new { justify-self: stretch; margin: 0; }
+.member-identity .role-badge { margin-left: 6px; }
+/* An emailed password link: the address itself only on request. */
+.password-link-fallback summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--accent-strong); }
+.password-link-fallback[open] summary { margin-bottom: 8px; }
+.password-link-control .text-button.danger-text { color: var(--critical); }
+
+/* A deactivated account's face: greyed out, with "Deactivated" written round the foot of the circle. */
+.avatar-with-ribbon { position: relative; display: inline-flex; flex-shrink: 0; }
+.user-avatar.deactivated { filter: grayscale(1); opacity: .8; }
+.avatar-ribbon { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+.avatar-ribbon-ring { fill: none; stroke: var(--foreground); stroke-width: 4; }
+.avatar-ribbon-band { fill: none; stroke: var(--foreground); stroke-width: 17; stroke-linecap: round; }
+.avatar-ribbon-text { fill: var(--card); font-size: 12.5px; font-weight: 800; letter-spacing: .02em; }
+.role-badge.deactivated-badge { margin-left: 6px; }

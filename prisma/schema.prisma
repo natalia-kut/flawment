@@ -59,6 +59,8 @@ model User {
   first_name        String
   last_name         String
   is_active         Boolean            @default(true)
+  // Set by a super admin instead of deleting the account: it keeps its history but cannot sign in.
+  deactivated_at    DateTime?
   role              UserRole           @default(USER)
   photo             Bytes?             @db.ByteA
   photo_updated_at  DateTime?
@@ -85,6 +87,7 @@ model User {
   created_at        DateTime           @default(now())
   absences          Absence[]
   sessions          Session[]
+  password_link     PasswordLink?
   api_tokens        ApiToken[]
   notifications     Notification[]     @relation("NotificationRecipient")
   notices_caused    Notification[]     @relation("NotificationActor")
@@ -126,18 +129,18 @@ enum RequestStatus {
 // A team lead asks a super admin to change a team member's job title.
 // `title` is a name, so a lead may suggest one that is not on the list yet.
 model JobTitleRequest {
-  id           Int           @id @default(autoincrement())
+  id           Int            @id @default(autoincrement())
   user_id      Int
-  user         User          @relation("TitleRequestPerson", fields: [user_id], references: [id], onDelete: Cascade)
+  user         User           @relation("TitleRequestPerson", fields: [user_id], references: [id], onDelete: Cascade)
   requested_by Int
-  requester    User          @relation("TitleRequestRequester", fields: [requested_by], references: [id], onDelete: Cascade)
+  requester    User           @relation("TitleRequestRequester", fields: [requested_by], references: [id], onDelete: Cascade)
   title        String
   note         String?
-  status       RequestStatus @default(PENDING)
+  status       RequestStatus  @default(PENDING)
   decided_by   Int?
-  decider      User?         @relation("TitleRequestDecider", fields: [decided_by], references: [id], onDelete: SetNull)
+  decider      User?          @relation("TitleRequestDecider", fields: [decided_by], references: [id], onDelete: SetNull)
   decided_at   DateTime?
-  created_at   DateTime      @default(now())
+  created_at   DateTime       @default(now())
   notices      Notification[]
 
   @@index([status])
@@ -260,6 +263,7 @@ model WebhookDelivery {
 // What an access token may be used for.
 enum ApiScope {
   MCP_READ
+  MCP_WRITE
   CALENDAR
 }
 
@@ -279,6 +283,23 @@ model ApiToken {
   created_at   DateTime   @default(now())
 
   @@index([user_id])
+}
+
+enum PasswordLinkKind {
+  INVITE
+  RESET
+}
+
+// A one-time link to set a password, made by a super admin and passed on by hand:
+// INVITE for an account they created (it has no password until then), RESET for a
+// forgotten one. One live link per person: a new one replaces the old.
+model PasswordLink {
+  token_hash String           @id
+  user_id    Int              @unique
+  user       User             @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  kind       PasswordLinkKind
+  expires_at DateTime
+  created_at DateTime         @default(now())
 }
 
 model LoginAttempt {
@@ -326,9 +347,9 @@ model Task {
   created_by Int
   creator    User @relation("TaskCreator", fields: [created_by], references: [id])
 
-  deadline DateTime?    @db.Date
-  status   TaskStatus   @default(TO_DO)
-  priority TaskPriority @default(MEDIUM)
+  deadline     DateTime?    @db.Date
+  status       TaskStatus   @default(TO_DO)
+  priority     TaskPriority @default(MEDIUM)
   // When it became COMPLETED; cleared when it is reopened. Null for tasks completed before this was recorded.
   completed_at DateTime?
 

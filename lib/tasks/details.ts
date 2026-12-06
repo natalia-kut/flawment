@@ -7,16 +7,16 @@ const moment = new Intl.DateTimeFormat("en-GB", {
   day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Warsaw",
 });
 
-const personSelect = { id: true, first_name: true, last_name: true, role: true, photo_updated_at: true } as const;
-type PersonRow = { id: number; first_name: string; last_name: string; role: string; photo_updated_at: Date | null };
+const personSelect = { id: true, first_name: true, last_name: true, role: true, photo_updated_at: true, is_active: true } as const;
+type PersonRow = { id: number; first_name: string; last_name: string; role: string; photo_updated_at: Date | null; is_active: boolean };
 
 /** Super admins stay anonymous to standard users, here as everywhere else. */
 function person(row: PersonRow | null, viewer: Actor) {
-  if (!row) return { id: null, firstName: "Former", lastName: "member", photoVersion: null };
+  if (!row) return { id: null, firstName: "Former", lastName: "member", photoVersion: null, deactivated: false };
   if (row.role === "SUPER_ADMIN" && viewer.role !== "SUPER_ADMIN") {
-    return { id: null, firstName: "Administrator", lastName: "", photoVersion: null };
+    return { id: null, firstName: "Administrator", lastName: "", photoVersion: null, deactivated: false };
   }
-  return { id: row.id, firstName: row.first_name, lastName: row.last_name, photoVersion: row.photo_updated_at?.toISOString() ?? null };
+  return { id: row.id, firstName: row.first_name, lastName: row.last_name, photoVersion: row.photo_updated_at?.toISOString() ?? null, deactivated: !row.is_active };
 }
 
 /** What only the task's own page shows: who added it, when, its files and the discussion. */

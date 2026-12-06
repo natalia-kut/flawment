@@ -1,7 +1,9 @@
 import { z } from "zod";
-import { saveTemplate } from "@/lib/documents/actions";
+import { saveTemplateFor } from "@/lib/documents/service";
 import { builtInTemplates } from "@/lib/documents/built-in-templates";
-import { getDocumentTemplates } from "@/lib/documents/data";
+import { getDocumentProjects, getDocumentTemplates } from "@/lib/documents/data";
+import { documentMarkdown } from "@/lib/documents/markdown";
+import { workspaceToday } from "@/lib/time-off/dates";
 import { projectList } from "./projects";
 import {
   assignmentFilterOptions,
@@ -20,6 +22,7 @@ import {
 } from "@/lib/documents/template-schema";
 import { taskPriorities, taskStatuses } from "@/lib/documents/types";
 import { defineTool, type ToolContext } from "./define";
+import { recordId } from "./inputs";
 
 function keys<T extends readonly { key: string }[]>(options: T) {
   return options.map((option) => option.key) as [T[number]["key"], ...T[number]["key"][]];
@@ -119,7 +122,7 @@ async function prepareTemplate(
 ) {
   if (!actor) return { ok: false as const, error: "Sign in first." };
   const existing = template_id
-    ? (await getDocumentTemplates()).find((template) => template.id === template_id && !template.isBuiltIn)
+    ? (await getDocumentTemplates(actor)).find((template) => template.id === template_id && !template.isBuiltIn)
     : undefined;
   if (template_id && !existing) return { ok: false as const, error: `There is no custom template ${template_id}.` };
 
@@ -163,7 +166,7 @@ export const getTemplateFormat = defineTool({
     "filters and limits, with a built-in template as an example. Call this before designing a template.",
   status: "Checking the blueprints…",
   input: z.object({}),
-  async run() {
+  async run(_, { client }) {
     return {
       ok: true,
       value: {
@@ -193,7 +196,9 @@ export const getTemplateFormat = defineTool({
         example: builtInTemplates[0],
         // Last, so smaller models still have it in mind when they reply.
         reminder:
-          "Nothing is saved yet. Show the template with propose_template; the user saves it from there. " +
+          (client === "mcp"
+            ? "Nothing is saved yet, and MCP cannot save templates: give the user the template to add in Flawment, on the Documents page or by asking Flawiusz. "
+            : "Nothing is saved yet. Show the template with propose_template; the user saves it from there. ") +
           "{{variables}} and block types are for template blocks only, never for replies. " +
           "The header already shows the project name, owner, dates and generation date; start with the content.",
       },
@@ -206,8 +211,30 @@ export const listTemplates = defineTool({
   description: "Lists built-in and saved custom templates with their blocks.",
   status: "Rummaging through the templates…",
   input: z.object({}),
-  async run() {
-    return { ok: true, value: await getDocumentTemplates() };
+  async run(_, { actor }) {
+    if (!actor) return { ok: false, error: "Sign in first." };
+    return { ok: true, value: await getDocumentTemplates(actor) };
+  },
+});
+
+export const renderDocument = defineTool({
+  name: "render_document",
+  description:
+    "Writes a document from a template and a project's live data, as Markdown: the same sections and figures as " +
+    "the Documents page, with charts summarised in words. Use list_templates for template ids and list_projects " +
+    "for project ids.",
+  status: "Writing the document…",
+  input: z.object({ template_id: z.string().trim().min(1).max(100), project_id: recordId }),
+  async run({ template_id, project_id }, { actor }) {
+    if (!actor) return { ok: false, error: "Sign in first." };
+    const template = (await getDocumentTemplates(actor)).find((item) => item.id === template_id);
+    if (!template) return { ok: false, error: `There is no template ${template_id}; use an id from list_templates.` };
+    if (template.projectId !== null && template.projectId !== project_id) {
+      return { ok: false, error: `Template ${template_id} belongs to project ${template.projectId}.` };
+    }
+    const [project] = await getDocumentProjects(actor, project_id);
+    if (!project) return { ok: false, error: `There is no project ${project_id}; use an id from list_projects.` };
+    return { ok: true, value: documentMarkdown(template, project, workspaceToday()) };
   },
 });
 
@@ -236,7 +263,7 @@ export const saveTemplateTool = defineTool({
   async run(args, context) {
     const prepared = await prepareTemplate(args, context);
     if (!prepared.ok) return prepared;
-    const result = await saveTemplate(prepared.value.templateId, prepared.value, prepared.value.projectId);
+    const result = await saveTemplateFor(context.actor!, prepared.value.templateId, prepared.value, prepared.value.projectId);
     if (!result.ok) return result;
     return { ok: true, value: { id: result.value.id, name: result.value.name, blocks: result.value.blocks.length } };
   },

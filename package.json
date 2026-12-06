@@ -7,7 +7,7 @@
   },
   "scripts": {
     "bootstrap": "node scripts/bootstrap.mjs",
-    "db:up": "docker compose up -d --wait --wait-timeout 120 db",
+    "db:up": "docker compose up -d --wait --wait-timeout 120 db mail",
     "db:down": "docker compose down",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
@@ -38,8 +38,9 @@
     "dotenv": "^18.0.10",
     "fflate": "^0.8.3",
     "mammoth": "^1.13.0",
-    "marked": "^18.2.1",
+    "marked": "^18.3.0",
     "next": "16.4.6",
+    "nodemailer": "^10.6.3",
     "pg": "^8.23.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
@@ -50,6 +51,7 @@
   "devDependencies": {
     "@tailwindcss/turbopack": "^4",
     "@types/node": "^20",
+    "@types/nodemailer": "^8.0.2",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^10.15.0",
