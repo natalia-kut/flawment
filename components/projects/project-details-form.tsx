@@ -6,7 +6,7 @@ import { projectAction } from "@/lib/projects/actions";
 import { projectStatusLabels } from "@/lib/projects/labels";
 import { workspaceToday } from "@/lib/time-off/dates";
 import details from "@/components/ui/details-dialog.module.css";
-import TaskDetailsDialog from "./task-details-dialog";
+import TaskDetailsDialog from "@/components/tasks/task-details-dialog";
 import { submitInPlace } from "@/components/ui/submit-in-place";
 import { useBaseFields } from "@/components/ui/use-base-fields";
 import { useGuardedClose, useLeaveGuard } from "@/components/ui/unsaved";

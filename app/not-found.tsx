@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import EmptyState from "@/components/ui/empty-state";
-import styles from "./auth-form.module.css";
+import styles from "@/components/auth/auth-form.module.css";
 
 export const metadata: Metadata = { title: "Page not found | Flawment" };
 

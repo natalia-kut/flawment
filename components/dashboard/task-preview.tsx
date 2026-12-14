@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import TaskDetailsDialog, { TaskDialogColumns } from "@/app/task-details-dialog";
+import TaskDetailsDialog, { TaskDialogColumns } from "@/components/tasks/task-details-dialog";
 import RichText from "@/components/rich-text/rich-text";
 import details from "@/components/ui/details-dialog.module.css";
 import { formatTaskDeadline, taskPriorityLabels, taskStatusLabels } from "@/lib/tasks/labels";

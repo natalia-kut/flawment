@@ -5,7 +5,7 @@ import { startTransition, useActionState, useEffect, useRef, useState } from "re
 import type { TeamPerson } from "@/lib/teams/data";
 import type { PendingTitleRequest } from "@/lib/job-title-requests/data";
 import { titleRequestAction, type TitleRequestState } from "@/lib/job-title-requests/actions";
-import UserAvatar from "./user-avatar";
+import UserAvatar from "@/components/people/user-avatar";
 import dashboard from "./dashboard.module.css";
 import styles from "./admin-panels.module.css";
 import { closeOnBackdrop } from "@/components/ui/backdrop";

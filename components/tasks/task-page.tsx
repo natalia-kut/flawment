@@ -14,12 +14,12 @@ import RichText from "@/components/rich-text/rich-text";
 import { EditableRichText, LazyRichTextEditor } from "@/components/rich-text/rich-text-field";
 import PageHeader from "@/components/page-header";
 import { celebrate } from "@/components/ui/confetti";
-import AvailabilityBadge from "./availability-badge";
+import AvailabilityBadge from "@/components/people/availability-badge";
 import DeleteTaskForm from "./delete-task-form";
 import TaskComments, { type CommentViewer } from "./task-comments";
 import TaskFiles from "./task-files";
-import UserAvatar from "./user-avatar";
-import { PersonButton } from "./people-context";
+import UserAvatar from "@/components/people/user-avatar";
+import { PersonButton } from "@/components/people/people-context";
 import styles from "./task-page.module.css";
 import { useLeaveGuard } from "@/components/ui/unsaved";
 

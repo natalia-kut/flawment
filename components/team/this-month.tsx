@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import type { TeamPerson } from "@/lib/teams/data";
-import UserAvatar from "./user-avatar";
-import { PersonButton } from "./people-context";
+import UserAvatar from "@/components/people/user-avatar";
+import { PersonButton } from "@/components/people/people-context";
 import styles from "./this-month.module.css";
 
 const joinedDay = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });

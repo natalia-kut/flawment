@@ -8,8 +8,8 @@ import { useConfirm } from "@/components/ui/confirm";
 import { BinIcon, PencilIcon } from "@/components/ui/icons";
 import RichText from "@/components/rich-text/rich-text";
 import { LazyRichTextEditor } from "@/components/rich-text/rich-text-field";
-import UserAvatar from "./user-avatar";
-import { PersonButton } from "./people-context";
+import UserAvatar from "@/components/people/user-avatar";
+import { PersonButton } from "@/components/people/people-context";
 import styles from "./task-page.module.css";
 import { useLeaveGuard } from "@/components/ui/unsaved";
 

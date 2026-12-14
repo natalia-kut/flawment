@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import styles from "./dashboard-widgets.module.css";
-import { PersonButton } from "@/app/people-context";
+import { PersonButton } from "@/components/people/people-context";
 import type { Availability } from "@/lib/time-off/availability";
 import { formatShortDay } from "@/lib/time-off/dates";
 

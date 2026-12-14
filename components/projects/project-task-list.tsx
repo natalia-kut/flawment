@@ -8,7 +8,7 @@ import { isTaskOverdue } from "@/lib/tasks/board";
 import { formatShortDay } from "@/lib/time-off/dates";
 import { plainText } from "@/lib/rich-text/markdown";
 import EmptyState from "@/components/ui/empty-state";
-import DeleteTaskForm from "./delete-task-form";
+import DeleteTaskForm from "@/components/tasks/delete-task-form";
 import styles from "./project-task-list.module.css";
 
 type Task = WorkspaceProject["tasks"][number];
