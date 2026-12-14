@@ -19,7 +19,7 @@ export function blockDetail(block: TemplateBlock) {
     case "chart":
       return block.title || chartLabels[block.kind];
     case "metrics":
-      return block.metrics.map((key) => variableLabels[key] ?? key).join(", ");
+      return block.metrics.map((key) => variableLabel(key) ?? key).join(", ");
     case "facts":
     case "insights":
     case "activity":
@@ -33,7 +33,12 @@ export function blockDetail(block: TemplateBlock) {
   }
 }
 
+// Own keys only: "constructor" or "toString" are not variables.
+function variableLabel(key: string) {
+  return Object.hasOwn(variableLabels, key) ? variableLabels[key] : undefined;
+}
+
 // Small models sometimes leak template placeholders into replies; show them as plain words.
 export function humanize(text: string) {
-  return text.replace(/\{\{\s*([\w.]+)\s*\}\}/g, (_, key: string) => variableLabels[key] ?? key.replace(/\./g, " "));
+  return text.replace(/\{\{\s*([\w.]+)\s*\}\}/g, (_, key: string) => variableLabel(key) ?? key.replace(/\./g, " "));
 }

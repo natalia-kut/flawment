@@ -1,8 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { saveTemplate } from "@/lib/documents/actions";
+import { templateGoneMessage } from "@/lib/documents/template-schema";
 import { applyProjectPlan } from "@/lib/flawiusz/project-plan-action";
 import type { ProjectPlanProposal } from "@/lib/flawiusz/project-plan-schema";
 import type { AgentEvent } from "@/lib/flawiusz/agent";
@@ -15,7 +16,8 @@ const stoppedText = "*The request was interrupted*";
 
 type SavedTemplate = { id: string; name: string };
 
-export type ChatProposal = TemplateProposal & { savedId?: string; saving?: boolean; error?: string };
+// gone: the template it would change was deleted meanwhile, so it can only be saved as a new one.
+export type ChatProposal = TemplateProposal & { savedId?: string; saving?: boolean; error?: string; gone?: boolean };
 export type ChatProjectPlan = ProjectPlanProposal & { savedId?: number; saving?: boolean; error?: string };
 
 type Message = {
@@ -62,6 +64,27 @@ function historyContent(message: Message) {
 ${message.content}` : message.content;
 }
 
+// What sessionStorage keeps. A reply that was still coming when the page went away
+// is marked as interrupted, so it can be tried again; nothing is left half-saved.
+function readConversation(key: string): Message[] {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(key) ?? "null") as { messages: Message[]; answering: boolean } | null;
+    if (!saved || !Array.isArray(saved.messages)) return [];
+    return saved.messages.map((message, index) => ({
+      ...message,
+      proposals: message.proposals.map((proposal) => ({ ...proposal, saving: false })),
+      projectPlans: message.projectPlans?.map((plan) => ({ ...plan, saving: false })),
+      ...(saved.answering && index === saved.messages.length - 1 && message.role === "assistant" && !message.error
+        ? { content: message.content || stoppedText }
+        : {}),
+    }));
+  } catch {
+    return [];
+  }
+}
+
+const noSubscription = () => () => {};
+
 // A reply that ended in an error or was stopped before it said anything.
 function failed(message: Message) {
   return Boolean(message.error) || message.content === stoppedText;
@@ -69,7 +92,7 @@ function failed(message: Message) {
 
 // One conversation shared by the dashboard and the side panel, so a chat started
 // on the dashboard continues on every other page.
-export function useFlawiuszChat() {
+export function useFlawiuszChat(userId: number) {
   const router = useRouter();
   const [messages, setMessages] = useState<Message[]>([]);
   // The current step while Flawiusz is working; null when idle.
@@ -79,6 +102,27 @@ export function useFlawiuszChat() {
   const pendingPlans = useRef(new Set<string>());
 
   const busy = status !== null;
+
+  // The conversation outlives a reload in this tab, for this user only.
+  // Restored on the first render after hydration (the server has no storage), while rendering.
+  const storageKey = `flawiusz-chat:${userId}`;
+  const hydrated = useSyncExternalStore(noSubscription, () => true, () => false);
+  const [restoredKey, setRestoredKey] = useState<string | null>(null);
+  if (hydrated && restoredKey !== storageKey) {
+    setRestoredKey(storageKey);
+    const saved = readConversation(storageKey);
+    setMessages(saved);
+    nextId.current = saved.length ? Math.max(...saved.map((message) => message.id)) + 1 : 0;
+  }
+  useEffect(() => {
+    if (restoredKey !== storageKey) return;
+    try {
+      if (messages.length) sessionStorage.setItem(storageKey, JSON.stringify({ messages, answering: busy }));
+      else sessionStorage.removeItem(storageKey);
+    } catch {
+      // Storage full or blocked: the conversation just does not survive a reload.
+    }
+  }, [messages, busy, storageKey, restoredKey]);
 
   function send(text: string, chosenProjectId?: number | null) {
     return ask(messages, text, chosenProjectId);
@@ -203,10 +247,12 @@ export function useFlawiuszChat() {
     }
   }
 
-  // Saved straight from the card, without asking the model again.
-  async function saveProposal(messageId: number, index: number) {
-    const proposal = messages.find((message) => message.id === messageId)?.proposals[index];
-    if (!proposal || proposal.saving || proposal.savedId) return;
+  // Saved straight from the card, without asking the model again. asNew: when the
+  // template it would change was deleted meanwhile.
+  async function saveProposal(messageId: number, index: number, asNew = false) {
+    const found = messages.find((message) => message.id === messageId)?.proposals[index];
+    if (!found || found.saving || found.savedId) return;
+    const proposal = asNew ? { ...found, templateId: null, gone: false } : found;
 
     const change = (patch: Partial<ChatProposal>) =>
       setMessages((current) =>
@@ -217,11 +263,11 @@ export function useFlawiuszChat() {
         ),
       );
 
-    change({ saving: true, error: undefined });
+    change({ saving: true, error: undefined, ...(asNew ? { templateId: null, gone: false } : {}) });
     try {
       const result = await saveTemplate(proposal.templateId, proposal, proposal.projectId);
       if (!result.ok) {
-        change({ saving: false, error: result.error });
+        change({ saving: false, error: result.error, gone: result.error === templateGoneMessage });
         return;
       }
       change({ saving: false, savedId: result.value.id });

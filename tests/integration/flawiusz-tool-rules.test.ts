@@ -2,6 +2,8 @@ import "dotenv/config";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
+import { saveTemplateFor } from "../../lib/documents/service";
+import { templateGoneMessage } from "../../lib/documents/template-schema";
 import { runTool, type ToolResult } from "../../lib/flawiusz/tools/tool-list";
 import { prisma } from "../../lib/prisma";
 
@@ -48,6 +50,11 @@ test("Flawiusz's tools keep the app's rules for templates, comments, statuses an
     assert.match(errorOf(await invoke(outsider, "propose_template", { template_id: templateId, name: "Mine now", blocks }))!, /no custom template/);
     assert.match(errorOf(await invoke(outsider, "save_template", { template_id: templateId, name: "Mine now", blocks }))!, /no custom template/);
     assert.equal((await prisma.documentTemplate.findFirstOrThrow({ where: { name: `${name} saved` } })).owner_id, ownerId);
+
+    // Saving changes to a template deleted meanwhile says so, instead of "try again" forever.
+    await prisma.documentTemplate.deleteMany({ where: { name: `${name} saved` } });
+    const gone = await saveTemplateFor(owner, templateId, { name: `${name} saved`, description: "", blocks, showStatus: true, showName: true });
+    assert.deepEqual(gone, { ok: false, error: templateGoneMessage });
 
     // A reply only to a comment on the same task.
     const comment = await invoke(owner, "add_comment", { task_id: otherTask.id, body: "Elsewhere" });

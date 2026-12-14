@@ -75,7 +75,7 @@ export default function AppShell({ documents, projects, tasks, task, profile, te
   // A template Flawiusz asked to open: each request has its own number, so asking for the
   // same template again still reopens it, and the id is let go once the user leaves Documents.
   const [templateRequest, setTemplateRequest] = useState<{ id: string | null; number: number }>({ id: null, number: 0 });
-  const chat = useFlawiuszChat();
+  const chat = useFlawiuszChat(user.id);
   const [collapsed, setCollapsed] = useState(sidebarCollapsed);
 
   // Each view has its own tab title (also what the route announcer reads and history shows):
@@ -87,11 +87,14 @@ export default function AppShell({ documents, projects, tasks, task, profile, te
     ?? (accountView === "profile" ? "My profile" : accountView === "time-off" ? "Time off"
       : activePage ? navLabels[activePage] ?? activePage : adminPage ? "Administrators only" : "Page not found");
   useEffect(() => { document.title = `${viewTitle} | Flawment`; }, [viewTitle]);
-  const leftDocuments = useRef(activePage);
-  useEffect(() => {
-    if (leftDocuments.current === "Documents" && activePage !== "Documents") setTemplateRequest((request) => ({ ...request, id: null }));
-    leftDocuments.current = activePage;
-  }, [activePage]);
+  // Adjusted while rendering, when the view changes: leaving Documents lets the requested
+  // template go, and the dashboard (with the chat built in) closes the panel for good.
+  const [previousPage, setPreviousPage] = useState(activePage);
+  if (previousPage !== activePage) {
+    setPreviousPage(activePage);
+    if (previousPage === "Documents") setTemplateRequest((request) => ({ ...request, id: null }));
+    if (activePage === "Dashboard") setChatOpen(false);
+  }
   // After moving to another view, the keyboard starts at its heading, not back at the sidebar.
   const viewKey = [view, projectId, taskId].join("|");
   const shownView = useRef(viewKey);

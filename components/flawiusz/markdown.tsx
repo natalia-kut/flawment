@@ -1,24 +1,40 @@
 import type { ReactNode } from "react";
 import { humanize } from "./labels";
 
-function inline(text: string) {
-  return humanize(text).split(/(\*\*[^*]+\*\*|\*[^*\s][^*]*\*|`[^`]+`)/g).map((part, index) => {
+// Bold, italics (* or _ around whole words), inline code and links. Only http(s) links
+// become links; anything else stays text, so a reply cannot run script or load images.
+const inlinePattern = /(\*\*[^*]+\*\*|\*[^*\s][^*]*\*|(?<![\w])_[^_\s][^_]*?_(?![\w])|`[^`]+`|!?\[[^\]]+\]\(https?:\/\/[^\s)]+\))/g;
+
+export function inline(text: string) {
+  return humanize(text).split(inlinePattern).map((part, index) => {
     if (part.length > 4 && part.startsWith("**") && part.endsWith("**")) {
       return <strong key={index}>{part.slice(2, -2)}</strong>;
     }
-    if (part.length > 2 && part.startsWith("*") && part.endsWith("*")) return <em key={index}>{part.slice(1, -1)}</em>;
+    if (part.length > 2 && ((part.startsWith("*") && part.endsWith("*")) || (part.startsWith("_") && part.endsWith("_")))) {
+      return <em key={index}>{part.slice(1, -1)}</em>;
+    }
     if (part.length > 2 && part.startsWith("`") && part.endsWith("`")) return <code key={index}>{part.slice(1, -1)}</code>;
+    // An image is shown as a link to it: nothing loads from a reply by itself.
+    const link = /^!?\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/.exec(part);
+    if (link) {
+      return <a key={index} href={link[2]} target="_blank" rel="noopener noreferrer nofollow">{link[1]}</a>;
+    }
     return part;
   });
 }
 
 type ListItem = { text: string; children: string[] };
 
+const cells = (row: string) => row.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((cell) => cell.trim());
+const isDivider = (row: string) => /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(row);
+
 // Just enough Markdown for chat replies: paragraphs, headings, lists (one level of
-// nesting), bold, italics and code.
+// nesting), tables, code blocks, links, bold, italics and code.
 export function Markdown({ text }: { text: string }) {
   const blocks: ReactNode[] = [];
   let list: { ordered: boolean; start: number; items: ListItem[] } | null = null;
+  let table: string[] = [];
+  let code: string[] | null = null;
 
   const flushList = () => {
     if (!list) return;
@@ -45,7 +61,55 @@ export function Markdown({ text }: { text: string }) {
     list = null;
   };
 
+  // Rows starting with "|": a table when the second is a divider, otherwise plain lines.
+  const flushTable = () => {
+    if (!table.length) return;
+    if (table.length >= 2 && isDivider(table[1])) {
+      const [head, , ...rows] = table;
+      blocks.push(
+        <div className="chat-table" key={blocks.length}>
+          <table>
+            <thead><tr>{cells(head).map((cell, index) => <th key={index}>{inline(cell)}</th>)}</tr></thead>
+            <tbody>
+              {rows.map((row, rowIndex) => (
+                <tr key={rowIndex}>{cells(row).map((cell, index) => <td key={index}>{inline(cell)}</td>)}</tr>
+              ))}
+            </tbody>
+          </table>
+        </div>,
+      );
+    } else {
+      for (const row of table) blocks.push(<p key={blocks.length}>{inline(row)}</p>);
+    }
+    table = [];
+  };
+
+  const flushCode = () => {
+    if (code === null) return;
+    blocks.push(<pre key={blocks.length}><code>{code.join("\n")}</code></pre>);
+    code = null;
+  };
+
   for (const line of text.split("\n")) {
+    if (/^\s*```/.test(line)) {
+      if (code === null) {
+        flushList();
+        flushTable();
+        code = [];
+      } else flushCode();
+      continue;
+    }
+    if (code !== null) {
+      code.push(line);
+      continue;
+    }
+    if (/^\s*\|/.test(line)) {
+      flushList();
+      table.push(line);
+      continue;
+    }
+    flushTable();
+
     const item = /^(\s*)(?:([-*•])|(\d+)[.)])\s+(.*)$/.exec(line);
     const indented = /^\s{2,}\S/.test(line);
     const lastItem = list?.items.at(-1);
@@ -69,6 +133,9 @@ export function Markdown({ text }: { text: string }) {
     if (heading) blocks.push(<p className="chat-heading" key={blocks.length}>{inline(heading[1])}</p>);
     else blocks.push(<p key={blocks.length}>{inline(line)}</p>);
   }
+  // An unclosed code block still shows what it has.
+  flushCode();
+  flushTable();
   flushList();
   return <>{blocks}</>;
 }
