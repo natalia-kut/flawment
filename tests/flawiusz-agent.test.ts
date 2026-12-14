@@ -89,6 +89,17 @@ test("says Flawiusz is not set up, rather than unavailable, without a model", as
   assert.deepEqual(events, [{ type: "error", message: notSetUpMessage }]);
 });
 
+test("an error the provider sends inside the stream fails the turn instead of an empty answer", async () => {
+  globalThis.fetch = (async () => new Response(
+    `data: ${JSON.stringify({ error: { message: "Rate limit exceeded", code: 429 } })}
+
+data: [DONE]
+`,
+  )) as unknown as typeof fetch;
+
+  await assert.rejects(run(), /Rate limit exceeded/);
+});
+
 test("stops a turn that runs past fifty model steps", async () => {
   stubModel((request) => [{ tool_calls: [dateCall(JSON.stringify({ step: request }))] }]);
 

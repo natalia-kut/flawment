@@ -1,12 +1,19 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { ChatLog } from "./chat-log";
 import { Composer } from "./composer";
 import { FullChat } from "./full-chat";
 import type { FlawiuszChat } from "./use-flawiusz-chat";
 import "./flawiusz.css";
+
+const hintKey = "flawiusz-hint-dismissed";
+
+function subscribeToStorage(onChange: () => void) {
+  window.addEventListener("storage", onChange);
+  return () => window.removeEventListener("storage", onChange);
+}
 
 // Launcher and slide-in panel, used on every page except the dashboard.
 export function FlawiuszPanel({
@@ -20,7 +27,18 @@ export function FlawiuszPanel({
   onOpenChange: (open: boolean) => void;
   onOpenTemplate: (templateId: string) => void;
 }) {
-  const [hintDismissed, setHintDismissed] = useState(false);
+  // Remembered for the tab: the panel unmounts on the dashboard, which would bring the hint back.
+  const storedDismissal = useSyncExternalStore(subscribeToStorage, () => sessionStorage.getItem(hintKey) === "1", () => false);
+  const [dismissedNow, setDismissedNow] = useState(false);
+  const hintDismissed = dismissedNow || storedDismissal;
+  function dismissHint() {
+    setDismissedNow(true);
+    try {
+      sessionStorage.setItem(hintKey, "1");
+    } catch {
+      // Storage blocked: the hint comes back next time, nothing worse.
+    }
+  }
   const [expanded, setExpanded] = useState(false);
   const showHint = !hintDismissed && chat.messages.length === 0;
   const panelRef = useRef<HTMLElement>(null);
@@ -80,7 +98,7 @@ export function FlawiuszPanel({
             <button type="button" className="flawiusz-hint-body" onClick={() => onOpenChange(true)}>
               Need a hand? <strong>Ask Flawiusz</strong>
             </button>
-            <button type="button" className="flawiusz-hint-close" aria-label="Dismiss" onClick={() => setHintDismissed(true)}>
+            <button type="button" className="flawiusz-hint-close" aria-label="Dismiss" onClick={dismissHint}>
               ×
             </button>
           </div>

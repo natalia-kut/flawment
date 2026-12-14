@@ -22,7 +22,10 @@ export function llmConfig(): LlmConfig | null {
 }
 
 type StreamChunk = {
+  // OpenRouter reports failures after a 200 response this way (rate limit, provider error).
+  error?: { message?: string; code?: number | string };
   choices?: {
+    finish_reason?: string | null;
     delta?: {
       content?: string | null;
       reasoning?: string | null;
@@ -76,6 +79,9 @@ export async function streamCompletion(
       } catch {
         // Skip anything that isn't a chunk (keep-alives, partial or malformed lines).
         continue;
+      }
+      if (chunk.error || chunk.choices?.[0]?.finish_reason === "error") {
+        throw new Error(`Model server failed mid-answer: ${chunk.error?.message ?? "finish_reason error"} (${chunk.error?.code ?? "no code"})`);
       }
       const delta = chunk.choices?.[0]?.delta;
       if (!delta) continue;

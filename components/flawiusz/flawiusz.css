@@ -376,6 +376,48 @@
   color: #fff;
 }
 
+/* Shift+Enter line breaks stay visible in the person's own messages. */
+.flawiusz-message.user p {
+  white-space: pre-wrap;
+}
+
+.flawiusz-message pre {
+  margin: 8px 0;
+  padding: 10px 12px;
+  overflow-x: auto;
+  border-radius: 8px;
+  background: var(--surface-sunken);
+  font-size: 0.85em;
+}
+
+.flawiusz-message pre code {
+  padding: 0;
+  background: none;
+}
+
+.flawiusz-message .chat-table {
+  margin: 8px 0;
+  overflow-x: auto;
+}
+
+.flawiusz-message table {
+  border-collapse: collapse;
+  font-size: 0.9em;
+}
+
+.flawiusz-message th,
+.flawiusz-message td {
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.flawiusz-message a {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
 .flawiusz-message.assistant {
   align-self: flex-start;
   border: 1px solid var(--border);

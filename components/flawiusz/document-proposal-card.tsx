@@ -21,11 +21,13 @@ export function DocumentProposalCard({
   proposal,
   onPreview,
   onSave,
+  onSaveAsNew,
   onOpen,
 }: {
   proposal: ChatProposal;
   onPreview: () => void;
   onSave: () => void;
+  onSaveAsNew: () => void;
   onOpen: () => void;
 }) {
   return (
@@ -61,9 +63,15 @@ export function DocumentProposalCard({
             <button className="secondary-button" onClick={onPreview} type="button">
               Preview
             </button>
-            <button className="primary-button" disabled={proposal.saving} onClick={onSave} type="button">
-              {proposal.saving ? "Saving…" : "Save template"}
-            </button>
+            {proposal.gone ? (
+              <button className="primary-button" disabled={proposal.saving} onClick={onSaveAsNew} type="button">
+                {proposal.saving ? "Saving…" : "Save as new template"}
+              </button>
+            ) : (
+              <button className="primary-button" disabled={proposal.saving} onClick={onSave} type="button">
+                {proposal.saving ? "Saving…" : "Save template"}
+              </button>
+            )}
             <span className="flawiusz-proposal-hint">or tell me what to change</span>
           </>
         )}

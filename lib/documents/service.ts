@@ -3,7 +3,7 @@ import { actionError } from "@/lib/action-error";
 import { visibleProjects, type Actor } from "@/lib/rbac";
 import type { Prisma } from "@/src/generated/prisma/client";
 import { toCustomTemplate } from "./data";
-import { parseTemplateInput, type DocumentTemplate } from "./template-schema";
+import { parseTemplateInput, templateGoneMessage, type DocumentTemplate } from "./template-schema";
 
 // Not "use server": these take the user as an argument, which a browser must never choose.
 
@@ -60,13 +60,17 @@ export async function saveTemplateFor(
       const changed = await prisma.documentTemplate.updateMany({ where: { id, ...ownTemplates(user), updated_at: version }, data });
       if (changed.count !== 1) {
         const exists = await prisma.documentTemplate.count({ where: { id, ...ownTemplates(user) } });
-        return { ok: false, error: exists ? STALE : "This template no longer exists." };
+        return { ok: false, error: exists ? STALE : templateGoneMessage };
       }
       return { ok: true, value: toCustomTemplate(await prisma.documentTemplate.findUniqueOrThrow({ where: { id } })) };
     }
-    const record = id
-      ? await prisma.documentTemplate.update({ where: { id, ...ownTemplates(user) }, data })
-      : await prisma.documentTemplate.create({ data: { ...data, owner_id: user.id, project_id: projectId } });
+    if (id) {
+      // Deleted meanwhile: say so, as retrying can never succeed.
+      const changed = await prisma.documentTemplate.updateMany({ where: { id, ...ownTemplates(user) }, data });
+      if (changed.count !== 1) return { ok: false, error: templateGoneMessage };
+      return { ok: true, value: toCustomTemplate(await prisma.documentTemplate.findUniqueOrThrow({ where: { id } })) };
+    }
+    const record = await prisma.documentTemplate.create({ data: { ...data, owner_id: user.id, project_id: projectId } });
     return { ok: true, value: toCustomTemplate(record) };
   } catch (error) {
     return { ok: false, error: actionError(error, null, "The template could not be saved. Try again.") };

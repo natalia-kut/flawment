@@ -78,6 +78,7 @@ export function ChatLog({
                   onOpen={() => proposal.savedId && onOpenTemplate(proposal.savedId)}
                   onPreview={() => setPreviewing({ messageId: message.id, index })}
                   onSave={() => void chat.saveProposal(message.id, index)}
+                  onSaveAsNew={() => void chat.saveProposal(message.id, index, true)}
                   proposal={proposal}
                 />
               ))}
@@ -122,7 +123,7 @@ export function ChatLog({
         <TemplatePreviewDialog
           initialProjectId={previewed.projectId}
           onClose={() => setPreviewing(null)}
-          onSave={() => void chat.saveProposal(previewing.messageId, previewing.index)}
+          onSave={() => void chat.saveProposal(previewing.messageId, previewing.index, previewed.gone)}
           saved={Boolean(previewed.savedId)}
           saving={Boolean(previewed.saving)}
           template={proposalTemplate(previewed)}

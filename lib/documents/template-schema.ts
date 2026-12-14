@@ -189,6 +189,9 @@ export type TemplateInput = {
   showName: boolean;
 };
 
+/** What saving says when the template was deleted meanwhile: the chat then offers to save it as a new one. */
+export const templateGoneMessage = "This template no longer exists.";
+
 export const templateLimits = { name: 60, description: 160, text: 2000, title: 80, blocks: 40 };
 
 const insightsTitle = "What needs attention";
