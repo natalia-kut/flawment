@@ -2,8 +2,8 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { findPasswordLink } from "@/lib/auth/password-links";
-import SetPasswordForm from "../set-password-form";
-import styles from "../auth-form.module.css";
+import SetPasswordForm from "@/components/auth/set-password-form";
+import styles from "@/components/auth/auth-form.module.css";
 
 export const metadata: Metadata = { title: "Set your password | Flawment", referrer: "no-referrer" };
 

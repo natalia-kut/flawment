@@ -15,7 +15,7 @@ import { closeOnBackdrop } from "@/components/ui/backdrop";
 import { OFFLINE, offlineSafe, reach } from "@/components/ui/offline";
 import { NAME_PATTERN, NAME_RULE } from "@/lib/auth/names";
 import { openModal } from "@/components/ui/use-modal";
-import { InviteDialog, PasswordLinkControl } from "./password-link";
+import { InviteDialog, PasswordLinkControl } from "@/components/auth/password-link";
 import { DeactivateControl, DeactivatedPeople, deactivatedNotice } from "./account-status";
 
 type Person = PeopleDirectory["people"][number];

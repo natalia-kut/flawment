@@ -8,7 +8,7 @@ import { NAME_PATTERN, NAME_RULE } from "@/lib/auth/names";
 import { authHref } from "@/lib/auth/return-path";
 import styles from "./auth-form.module.css";
 import { submitInPlace } from "@/components/ui/submit-in-place";
-import { SESSION_KEY } from "./session-watch";
+import { SESSION_KEY } from "@/components/shell/session-watch";
 
 type Errors = Record<string, string>;
 

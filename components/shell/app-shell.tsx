@@ -9,14 +9,14 @@ import NotificationBell from "./notification-bell";
 import type { Availability } from "@/lib/time-off/availability";
 import type { Status } from "@/lib/status/status";
 import type { Celebration } from "@/lib/time-off/dates";
-import Dashboard from "./dashboard";
+import Dashboard from "@/components/dashboard/dashboard";
 import { FlawiuszPanel } from "@/components/flawiusz/panel";
 import { useFlawiuszChat } from "@/components/flawiusz/use-flawiusz-chat";
 import { RequestedTemplateContext } from "@/components/documents/requested-template-context";
 import { SIDEBAR_COOKIE } from "@/lib/ui/sidebar";
 import PageHeader from "@/components/page-header";
 import { ConfirmProvider } from "@/components/ui/confirm";
-import { PeopleProvider } from "./people-context";
+import { PeopleProvider } from "@/components/people/people-context";
 import { confirmLeave } from "@/components/ui/unsaved";
 import EmptyState from "@/components/ui/empty-state";
 

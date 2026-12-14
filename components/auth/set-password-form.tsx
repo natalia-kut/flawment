@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useActionState, useEffect } from "react";
 import { setPasswordAction } from "@/lib/auth/actions";
 import { submitInPlace } from "@/components/ui/submit-in-place";
-import { SESSION_KEY } from "./session-watch";
+import { SESSION_KEY } from "@/components/shell/session-watch";
 import styles from "./auth-form.module.css";
 
 /** Choosing a password from a one-time link: the first one for an invited account, or a new one after a reset. */

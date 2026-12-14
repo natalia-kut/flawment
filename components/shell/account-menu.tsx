@@ -2,11 +2,11 @@
 
 import { useActionState, useRef, useState } from "react";
 import type { Status } from "@/lib/status/status";
-import StatusDialog, { StatusText } from "./status-dialog";
+import StatusDialog, { StatusText } from "@/components/people/status-dialog";
 import { logout } from "@/lib/auth/actions";
 import type { Availability } from "@/lib/time-off/availability";
-import UserAvatar from "./user-avatar";
-import AvailabilityBadge from "./availability-badge";
+import UserAvatar from "@/components/people/user-avatar";
+import AvailabilityBadge from "@/components/people/availability-badge";
 
 type AccountView = "profile" | "time-off";
 

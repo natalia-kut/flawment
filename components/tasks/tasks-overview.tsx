@@ -18,7 +18,7 @@ import controls from "@/components/ui/filter-bar.module.css";
 import RichText from "@/components/rich-text/rich-text";
 import ProgressBar from "@/components/ui/progress-bar";
 import PageHeader from "@/components/page-header";
-import { PersonButton } from "./people-context";
+import { PersonButton } from "@/components/people/people-context";
 import EmptyState from "@/components/ui/empty-state";
 import { celebrate } from "@/components/ui/confetti";
 

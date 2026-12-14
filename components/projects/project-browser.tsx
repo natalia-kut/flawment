@@ -9,7 +9,7 @@ import { taskProgress, isTaskOverdue } from "@/lib/tasks/board";
 import controls from "@/components/ui/filter-bar.module.css";
 import { projectStatusLabels as statusLabels } from "@/lib/projects/labels";
 import styles from "./project-browser.module.css";
-import UserAvatar from "./user-avatar";
+import UserAvatar from "@/components/people/user-avatar";
 
 const formatDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const SHOWN_PEOPLE = 4;

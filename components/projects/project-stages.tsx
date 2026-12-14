@@ -3,7 +3,7 @@
 import { useActionState, useState } from "react";
 import type { WorkspaceProject } from "@/lib/projects/data";
 import { stageAction, type StageState } from "@/lib/stages/actions";
-import TaskDetailsDialog from "./task-details-dialog";
+import TaskDetailsDialog from "@/components/tasks/task-details-dialog";
 import styles from "./project-stages.module.css";
 import { useConfirmSubmit } from "@/components/ui/confirm";
 import { BinIcon, PencilIcon } from "@/components/ui/icons";

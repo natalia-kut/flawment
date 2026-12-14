@@ -4,7 +4,7 @@ import { useActionState, useState } from "react";
 import { titleRequestAction, type TitleRequestState } from "@/lib/job-title-requests/actions";
 import type { LeadTitleRequests } from "@/lib/job-title-requests/data";
 import type { TeamPerson } from "@/lib/teams/data";
-import JobTitleField from "./job-title-field";
+import JobTitleField from "@/components/people/job-title-field";
 import styles from "./title-request-controls.module.css";
 import { submitInPlace } from "@/components/ui/submit-in-place";
 import { OFFLINE, reach } from "@/components/ui/offline";

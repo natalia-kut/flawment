@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/auth/session";
 import { safeReturnPath } from "@/lib/auth/return-path";
-import AuthForm from "../auth-form";
+import AuthForm from "@/components/auth/auth-form";
 
 export const metadata: Metadata = { title: "Create an account | Flawment" };
 

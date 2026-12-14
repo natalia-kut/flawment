@@ -1,17 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import TaskDetailsForm from "./task-details-form";
+import TaskDetailsForm from "@/components/tasks/task-details-form";
 import ProjectDetailsForm from "./project-details-form";
 import { isTaskOverdue } from "@/lib/tasks/board";
 import ProjectTaskList from "./project-task-list";
 import ProjectStages from "./project-stages";
 import ProjectBrowser from "./project-browser";
 import ProjectSummary from "./project-summary";
-import UserAvatar from "./user-avatar";
-import { PersonButton } from "./people-context";
-import AvailabilityBadge from "./availability-badge";
-import { StatusText } from "./status-dialog";
+import UserAvatar from "@/components/people/user-avatar";
+import { PersonButton } from "@/components/people/people-context";
+import AvailabilityBadge from "@/components/people/availability-badge";
+import { StatusText } from "@/components/people/status-dialog";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useActionState, useEffect, useRef, useState, type ReactNode, type FormEventHandler } from "react";
 import type { WorkspaceProject } from "@/lib/projects/data";
