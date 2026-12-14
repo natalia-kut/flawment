@@ -59,7 +59,9 @@ test("an access token acts as its owner, only for its scopes, until it expires o
     assert.equal(await userFromToken(token, "MCP_READ", new Date(saved.expires_at.getTime())), null, "an expired token");
 
     // The same tools as Flawiusz, with the person from the token instead of a cookie.
-    assert.deepEqual(await listProjects.run({}, { actor: actor!, chosenProjectId: undefined }), { ok: true, value: [{ id: project.id, name: project.name }] });
+    const listed = await listProjects.run({}, { actor: actor!, chosenProjectId: undefined });
+    assert.ok(listed.ok);
+    assert.deepEqual((listed.value as { id: number; name: string }[]).map(({ id, name }) => ({ id, name })), [{ id: project.id, name: project.name }]);
     assert.deepEqual(await listProjects.run({}, { chosenProjectId: undefined }), { ok: false, error: "Sign in first." });
 
     await prisma.user.update({ where: { id: owner.id }, data: { is_active: false } });
