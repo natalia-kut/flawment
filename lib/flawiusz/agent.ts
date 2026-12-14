@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { llmConfig, streamCompletion, type ChatMessage, type ToolSpec } from "./llm";
-import { randomBusyPhrase, stuckMessage, unavailableMessage } from "./phrases";
+import { emptyReplyMessage, randomBusyPhrase, stuckMessage, unavailableMessage } from "./phrases";
 import { systemPrompt } from "./prompt";
 import type { ProjectPlanProposal } from "./project-plan-schema";
 import { flawiuszTools, runTool, type ProjectChoice, type TemplateProposal, type ToolContext } from "./tools/tool-list";
@@ -21,8 +21,10 @@ export type AgentEvent =
   | { type: "tool-activity"; name: string; ok: boolean }
   | { type: "error"; message: string };
 
-// Failsafe: ends the turn if the model keeps repeating the same tool call.
+// Failsafes: end the turn if the model keeps repeating the same tool call, or
+// keeps calling tools far beyond what any request needs.
 const maxIdenticalCalls = 3;
+const maxSteps = 50;
 
 const toolSpecs: ToolSpec[] = flawiuszTools.map((tool) => ({
   type: "function",
@@ -46,8 +48,14 @@ export async function runFlawiusz(
   const callCounts = new Map<string, number>();
   const completedWrites = new Map<string, string>();
   let wroteText = false;
+  let showedCard = false;
 
-  for (;;) {
+  for (let step = 1; ; step++) {
+    if (step > maxSteps) {
+      console.error(`Flawiusz stopped: more than ${maxSteps} model steps in one turn.`);
+      emit({ type: "error", message: stuckMessage });
+      return;
+    }
     emit({ type: "status", label: randomBusyPhrase() });
 
     let startedStep = false;
@@ -64,7 +72,11 @@ export async function runFlawiusz(
       signal,
     );
 
-    if (reply.toolCalls.length === 0) return;
+    if (reply.toolCalls.length === 0) {
+      // Otherwise the chat would end on a busy phrase with no answer.
+      if (!wroteText && !showedCard) emit({ type: "error", message: emptyReplyMessage });
+      return;
+    }
     messages.push({ role: "assistant", content: reply.content, reasoning: reply.reasoning, tool_calls: reply.toolCalls });
     let question: string | undefined;
 
@@ -106,6 +118,7 @@ export async function runFlawiusz(
       }
       if (result.ok && tool?.show) {
         const outcome = tool.show(result.value, emit);
+        showedCard = true;
         content = outcome.content ?? content;
         question ??= outcome.question;
       }

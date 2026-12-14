@@ -69,7 +69,8 @@ test("an MCP client reads what the token's owner may see, and nothing else", asy
     // The template format does not send an MCP client to the chat's own tools.
     const format = (await rpc(token, "tools/call", { name: "get_template_format", arguments: {} })).body.result.content[0].text as string;
     assert.equal(format.includes("propose_template"), false);
-    assert.match(format, /MCP cannot save templates/);
+    assert.doesNotMatch(format, /cannot save templates/);
+    assert.match(format, /save_template only if you have it/);
 
     // A document from a built-in template, with the project's own data.
     const templates = callResult((await rpc(token, "tools/call", { name: "list_templates", arguments: {} })).body);
@@ -124,9 +125,12 @@ test("a token that allows changes adds tasks, moves them, comments and saves tem
     };
 
     // Changing includes reading; a read-only token sees no write tool and cannot call one.
-    const tools = (await rpc(ownerToken, "tools/list")).body.result.tools as { name: string; annotations: { readOnlyHint: boolean } }[];
+    const tools = (await rpc(ownerToken, "tools/list")).body.result.tools as { name: string; annotations: { readOnlyHint: boolean; destructiveHint: boolean } }[];
     assert.ok(["create_task", "update_task_status", "add_comment", "save_template", "list_tasks"].every((name) => tools.some((tool) => tool.name === name)));
     assert.equal(tools.find((tool) => tool.name === "create_task")!.annotations.readOnlyHint, false);
+    const annotations = (name: string) => tools.find((tool) => tool.name === name)!.annotations;
+    assert.equal(annotations("create_task").destructiveHint, false);
+    assert.equal(annotations("save_template").destructiveHint, true);
     assert.equal(((await rpc(readOnly, "tools/list")).body.result.tools as { name: string }[]).some((tool) => tool.name === "create_task"), false);
     assert.ok((await call(readOnly, "create_task", { project_id: project.id, title: "Nope" })).error);
 

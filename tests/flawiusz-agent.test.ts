@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import { runFlawiusz, type AgentEvent } from "../lib/flawiusz/agent";
-import { stuckMessage } from "../lib/flawiusz/phrases";
+import { emptyReplyMessage, stuckMessage } from "../lib/flawiusz/phrases";
 import { flawiuszTools } from "../lib/flawiusz/tools/tool-list";
 import { mcpWriteTools } from "../lib/mcp/server";
 
@@ -63,7 +63,7 @@ test("sends reasoning back on tool-call turns and streams only the content", asy
   ]);
 });
 
-test("keeps the prompt prefix identical and does not limit steps", async () => {
+test("keeps the prompt prefix identical across many steps", async () => {
   const steps = 30;
   stubModel((request) =>
     request < steps ? [{ tool_calls: [dateCall(JSON.stringify({ step: request }))] }] : [{ content: "Done" }],
@@ -76,6 +76,31 @@ test("keeps the prompt prefix identical and does not limit steps", async () => {
     assert.deepEqual(request.tools, requests[0].tools);
     assert.deepEqual(request.messages[0], requests[0].messages[0]);
   }
+  assert.ok(!events.some((event) => event.type === "error"));
+});
+
+test("stops a turn that runs past fifty model steps", async () => {
+  stubModel((request) => [{ tool_calls: [dateCall(JSON.stringify({ step: request }))] }]);
+
+  const events = await run();
+
+  assert.equal(requests.length, 50);
+  assert.deepEqual(events.at(-1), { type: "error", message: stuckMessage });
+});
+
+test("says so when the model ends a turn without any answer", async () => {
+  stubModel((request) => request === 0 ? [{ tool_calls: [dateCall()] }] : []);
+
+  const events = await run();
+
+  assert.deepEqual(events.at(-1), { type: "error", message: emptyReplyMessage });
+});
+
+test("does not add an error after a written answer", async () => {
+  stubModel((request) => request === 0 ? [{ content: "Checking.", tool_calls: [dateCall()] }] : []);
+
+  const events = await run();
+
   assert.ok(!events.some((event) => event.type === "error"));
 });
 

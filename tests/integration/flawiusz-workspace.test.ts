@@ -45,7 +45,7 @@ test("workspace tools respect project access and apply a reviewed plan atomicall
     } });
     const candidates = await invoke(admin, "find_planning_candidates", { from: workDay, to: workDay, search: name });
     assert.ok(candidates.ok);
-    assert.equal((candidates.value as { people: { id: number; available: boolean }[] }).people.find((person) => person.id === memberId)?.available, false);
+    assert.equal((candidates.value as { people: { id: number; no_recorded_absence: boolean }[] }).people.find((person) => person.id === memberId)?.no_recorded_absence, false);
     assert.doesNotMatch(JSON.stringify(candidates.value), /VACATION|Private note/);
     await assert.rejects(createPlannedProject(admin, plan), /away during/);
     assert.equal(await prisma.project.count({ where: { name } }), 0);
