@@ -53,7 +53,8 @@ test("an MCP client reads what the token's owner may see, and nothing else", asy
     const tools = listed.body.result.tools as { name: string; annotations: { readOnlyHint: boolean } }[];
     assert.deepEqual(tools.map((tool) => tool.name), [
       "get_current_date", "get_current_user", "list_projects", "get_project", "list_tasks", "get_task", "count_tasks",
-      "summarize_week", "find_people", "list_absences", "list_notifications", "get_template_format", "list_templates", "render_document",
+      "summarize_week", "find_people", "list_absences", "list_notifications", "find_planning_candidates",
+      "get_template_format", "list_templates", "render_document",
     ]);
     assert.ok(tools.every((tool) => tool.annotations.readOnlyHint));
 
@@ -63,6 +64,11 @@ test("an MCP client reads what the token's owner may see, and nothing else", asy
     const task = callResult((await rpc(token, "tools/call", { name: "get_task", arguments: { task_id: project.tasks[0].id } })).body);
     assert.equal(task.value.title, "Ship it");
     assert.equal(task.value.description, "Before Friday");
+
+    // Staffing a new project is for those who may start one; Olga has no leading job title.
+    const staffing = (await rpc(token, "tools/call", { name: "find_planning_candidates", arguments: { from: "2026-01-05", to: "2026-01-09" } })).body;
+    assert.equal(staffing.result.isError, true);
+    assert.match(staffing.result.content[0].text, /Only managers/);
 
     const mine = callResult((await rpc(token, "tools/call", { name: "list_tasks", arguments: { mine: true } })).body);
     assert.deepEqual(mine.value.tasks.map((item: { id: number }) => item.id), [project.tasks[0].id]);
