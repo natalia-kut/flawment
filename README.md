@@ -15,8 +15,9 @@ Try it at [flawment.vercel.app](https://flawment.vercel.app).
   register, or an administrator adds a person, who gets an email with a one-time link
   to set their password; the same kind of link resets a forgotten one. Accounts of
   people who left are deactivated, not deleted, so their work keeps its author.
-- **Flawiusz:** an AI assistant that answers questions about projects, deadlines and
-  the team, and creates document templates.
+- **Flawiusz:** an AI assistant that answers questions about projects, tasks, deadlines,
+  time off and the team, edits tasks, plans new projects, drafts emails and creates
+  document templates.
 - **Notifications and integrations:** a notification bell, Slack and Discord channels
   per project, daily deadline reminders, a calendar feed, personal access tokens, and an
   MCP server for AI assistants such as Claude.
@@ -115,6 +116,25 @@ the chat then shows that the assistant is not set up.
 
 3. Restart `npm run dev`.
 
+Without credits, OpenRouter allows 50 requests a day to free models, and one question can
+take several. Past the limit, Flawiusz says it is unavailable until the limit resets at
+midnight UTC.
+
+### What Flawiusz can do
+
+- **Answer questions** about your projects (status, stages, members), tasks (open, overdue,
+  this or last week, with comments), who is away, workload per person or project, and
+  what is new in your notifications. It knows who is asking, so "my tasks" needs no name.
+- **Change tasks** when asked: add them, edit their title, description, priority,
+  deadline, assignee or stage, move them on the board and comment, with your permissions.
+- **Ask with buttons:** when there are a few clear options, it shows them to click.
+- **Plan a new project** with tasks and suggested people, shown as a draft to edit and
+  approve.
+- **Draft an email** to people you work with (on a shared project or in your team). The
+  draft appears on a card; only its **Send** button sends it, one message per person, with
+  replies going to you. This needs `SMTP_URL` (Mailpit locally).
+- **Create document templates**, previewed before you save them.
+
 ### Demo Flawiusz
 
 Load the optional fixture into a migrated local development database. From
@@ -148,13 +168,15 @@ To show tool calls in a demo, expand **Tool activity** by the staffing
 recommendation or weekly summary.
 
 Flawiusz is scoped to Flawment and project work. Its tools use the signed-in
-person's permissions. Project creation requires approval on the draft card.
+person's permissions. Others' time off shows only as dates: the type is visible only to
+the person and their team lead. Project creation requires approval on the draft card,
+and an email is sent only from its card.
 Staffing suggestions are based on recorded data and cannot guarantee someone
 has capacity. Weekly summaries use recorded completion dates and the task's
 current state, so they omit reopened tasks and older completions without a
-recorded date. The tool activity shows names and outcomes. Chat-only draft
-cards stay in the app, while read tools such as the weekly summary also work
-through MCP.
+recorded date. The tool activity shows names and outcomes. Chat-only cards
+(drafts, emails, questions with buttons) stay in the app, while read tools such as
+the weekly summary also work through MCP.
 
 ## Set up integrations
 
@@ -165,9 +187,11 @@ Notifications work without any setup. For the rest:
   machine, so this works locally too.
 - **AI assistants (MCP):** create a token for **AI assistants** on **My profile → Sign-in &
   security**; Flawment shows the command that adds it to Claude Code. Other clients use
-  `/api/mcp` with the header `Authorization: Bearer <token>`. A read token sees projects, tasks
-  and documents written from templates, as its owner does; a token that may also make changes adds
-  tasks, moves them, comments and saves templates, with the app's own permissions and notifications.
+  `/api/mcp` with the header `Authorization: Bearer <token>`. A read token sees projects, tasks,
+  the people its owner works with, their time off, the owner's notifications and documents
+  written from templates, as its owner does; a token that may also make changes adds, edits and
+  moves tasks, comments and saves templates, with the app's own permissions and notifications.
+  Emails are only drafted in the app's chat, never through MCP.
 - **Calendar feed and access tokens:** on **My profile → Sign-in & security**. Google
   Calendar fetches the feed from its own servers, so subscribing needs a public
   address (a deployment), not `localhost`.
@@ -180,7 +204,8 @@ Notifications work without any setup. For the rest:
   the jobs by hand, set it in `.env` and call
   `curl -H "Authorization: Bearer <secret>" http://localhost:3000/api/cron/daily`.
 - `APP_URL` sets the address used in links sent outside the app: Slack and Discord
-  messages and the emails with a password link. On Vercel it defaults to
+  messages and the emails with a password link. Emails (password links and those sent
+  from Flawiusz's drafts) need `SMTP_URL`; locally it is Mailpit. On Vercel it defaults to
   the production address.
 
 More in the Wiki: [Integrations](https://github.com/natalia-kut/flawment/wiki/Integrations).
