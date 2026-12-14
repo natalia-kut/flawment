@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { ChatLog } from "./chat-log";
 import { Composer } from "./composer";
 import { FullChat } from "./full-chat";
@@ -24,6 +24,41 @@ export function FlawiuszPanel({
   const [expanded, setExpanded] = useState(false);
   const showHint = !hintDismissed && chat.messages.length === 0;
   const panelRef = useRef<HTMLElement>(null);
+  const launcherRef = useRef<HTMLButtonElement>(null);
+  const panelId = useId();
+  const wasOpen = useRef(open);
+
+  // Closing hands the keyboard back to the launcher, unless the user clicked somewhere else.
+  useEffect(() => {
+    if (wasOpen.current && !open) {
+      const active = document.activeElement;
+      if (!active || active === document.body || panelRef.current?.contains(active)) launcherRef.current?.focus();
+    }
+    wasOpen.current = open;
+  }, [open]);
+
+  // On a phone the panel covers the whole screen: the page behind it is out of reach.
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (!open || !panel?.parentElement) return;
+    const narrow = window.matchMedia("(max-width: 720px)");
+    const others = [...panel.parentElement.children].filter(
+      (element): element is HTMLElement => element instanceof HTMLElement && element !== panel && !element.inert,
+    );
+    const apply = () => others.forEach((element) => { element.inert = narrow.matches; });
+    apply();
+    narrow.addEventListener("change", apply);
+    return () => {
+      narrow.removeEventListener("change", apply);
+      others.forEach((element) => { element.inert = false; });
+    };
+  }, [open]);
+
+  function startNewChat() {
+    chat.reset();
+    // The button disappears with the conversation; the keyboard goes on to the message box.
+    panelRef.current?.querySelector("textarea")?.focus();
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -38,31 +73,42 @@ export function FlawiuszPanel({
 
   return (
     <>
-      {!open && (
-        <div className="flawiusz-launcher">
-          {showHint && (
-            <div className="flawiusz-hint">
-              <button type="button" className="flawiusz-hint-body" onClick={() => onOpenChange(true)}>
-                Need a hand? <strong>Ask Flawiusz</strong>
-              </button>
-              <button type="button" className="flawiusz-hint-close" aria-label="Dismiss" onClick={() => setHintDismissed(true)}>
-                ×
-              </button>
-            </div>
-          )}
-          <button type="button" className="flawiusz-fab" aria-label="Chat with Flawiusz" onClick={() => onOpenChange(true)}>
-            <Image src="/flawiusz.png" alt="" width={64} height={64} />
-            {chat.busy && <span className="flawiusz-fab-dot" aria-hidden="true" />}
-          </button>
-        </div>
-      )}
+      {/* Stays mounted while the panel is open, so closing can give it the focus back. */}
+      <div className="flawiusz-launcher" hidden={open}>
+        {showHint && (
+          <div className="flawiusz-hint">
+            <button type="button" className="flawiusz-hint-body" onClick={() => onOpenChange(true)}>
+              Need a hand? <strong>Ask Flawiusz</strong>
+            </button>
+            <button type="button" className="flawiusz-hint-close" aria-label="Dismiss" onClick={() => setHintDismissed(true)}>
+              ×
+            </button>
+          </div>
+        )}
+        <button
+          ref={launcherRef}
+          type="button"
+          className="flawiusz-fab"
+          aria-label="Chat with Flawiusz"
+          aria-expanded={open}
+          aria-controls={panelId}
+          onClick={() => onOpenChange(true)}
+        >
+          <Image src="/flawiusz.png" alt="" width={64} height={64} />
+          {chat.busy && <span className="flawiusz-fab-dot" aria-hidden="true" />}
+        </button>
+      </div>
 
       <aside
         ref={panelRef}
+        id={panelId}
         className={`flawiusz-panel${open ? " open" : ""}`}
         aria-label="Chat with Flawiusz"
         inert={!open}
-        onKeyDown={(event) => event.key === "Escape" && onOpenChange(false)}
+        // Escape in a dialog inside the panel (a template preview) closes only that dialog.
+        onKeyDown={(event) => {
+          if (event.key === "Escape" && !(event.target as Element).closest("dialog")) onOpenChange(false);
+        }}
       >
         <header className="flawiusz-panel-header">
           <Image src="/flawiusz.png" alt="" width={40} height={40} />
@@ -71,7 +117,7 @@ export function FlawiuszPanel({
             <p>Your project assistant</p>
           </div>
           {chat.messages.length > 0 && (
-            <button type="button" className="flawiusz-icon-button" onClick={chat.reset}>
+            <button type="button" className="flawiusz-icon-button" onClick={startNewChat}>
               New chat
             </button>
           )}

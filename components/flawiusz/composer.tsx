@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { userMessageLimit } from "@/lib/flawiusz/conversation";
 import type { FlawiuszChat } from "./use-flawiusz-chat";
 import "./flawiusz.css";
 
@@ -15,6 +16,8 @@ export function Composer({
 }) {
   const [draft, setDraft] = useState("");
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const countId = useId();
+  const nearLimit = draft.length > userMessageLimit * 0.9;
 
   useEffect(() => {
     if (autoFocus) inputRef.current?.focus();
@@ -48,13 +51,24 @@ export function Composer({
         value={draft}
         onChange={(event) => setDraft(event.target.value)}
         onKeyDown={handleKey}
+        maxLength={userMessageLimit}
+        aria-describedby={nearLimit ? countId : undefined}
       />
+      {nearLimit && (
+        <span className="flawiusz-count" id={countId} aria-live="polite">
+          {draft.length} / {userMessageLimit}
+        </span>
+      )}
+      {/* Separate keys: React must not turn the clicked Stop into Send, which would submit the draft. */}
       {chat.busy ? (
-        <button type="button" className="secondary-button" onClick={chat.stop}>
+        <button key="stop" type="button" className="secondary-button" onClick={(event) => {
+          event.preventDefault();
+          chat.stop();
+        }}>
           Stop
         </button>
       ) : (
-        <button type="submit" className="primary-button" disabled={!draft.trim()}>
+        <button key="send" type="submit" className="primary-button" disabled={!draft.trim()}>
           Send
         </button>
       )}

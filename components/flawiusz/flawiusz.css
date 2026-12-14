@@ -151,6 +151,10 @@
   gap: 12px;
 }
 
+.flawiusz-launcher[hidden] {
+  display: none;
+}
+
 .flawiusz-hint {
   display: flex;
   align-items: center;
@@ -300,6 +304,29 @@
   flex-direction: column;
   gap: 12px;
   overflow-y: auto;
+}
+
+/* Empty until the first message, but mounted so the first answer is announced. */
+.flawiusz-log.in-hero:empty {
+  position: absolute;
+  width: 1px;
+  height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+}
+
+.flawiusz-retry {
+  align-self: flex-start;
+  margin-top: 8px;
+}
+
+.flawiusz-count {
+  align-self: center;
+  color: var(--muted);
+  font-size: 0.75rem;
+  white-space: nowrap;
 }
 
 .flawiusz-log.in-panel {

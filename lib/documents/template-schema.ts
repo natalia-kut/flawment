@@ -350,17 +350,33 @@ function parseBlock(raw: unknown): TemplateBlock | null {
   }
 }
 
+function uniqueBlockId(taken: Set<string>) {
+  let id = newBlockId();
+  while (taken.has(id)) id = newBlockId();
+  return id;
+}
+
 export function parseBlocks(raw: unknown): TemplateBlock[] {
   if (!Array.isArray(raw)) return [];
-  return raw
-    .slice(0, templateLimits.blocks)
-    .reduce<TemplateBlock[]>((blocks, item) => {
-      const block = parseBlock(item);
-      const converted = block?.type === "insights" && isRecord(item) && item.type === "chart";
-      // Two removed charts can both turn into the same list: once is enough.
-      if (block && !(converted && blocks.some((other) => other.type === "insights"))) blocks.push(block);
-      return blocks;
-    }, []);
+  const parsed = raw.slice(0, templateLimits.blocks).flatMap((item) => {
+    const block = parseBlock(item);
+    return block ? [{ block, converted: block.type === "insights" && isRecord(item) && item.type === "chart" }] : [];
+  });
+  // Removed charts turn into an attention list: only when the template has none of its own,
+  // wherever that list is, and only once.
+  const ownList = parsed.some(({ block, converted }) => block.type === "insights" && !converted);
+  let convertedKept = false;
+  const ids = new Set<string>();
+  return parsed.flatMap(({ block, converted }) => {
+    if (converted) {
+      if (ownList || convertedKept) return [];
+      convertedKept = true;
+    }
+    // The editor selects, changes and removes blocks by id, so each must be unique.
+    const id = ids.has(block.id) ? uniqueBlockId(ids) : block.id;
+    ids.add(id);
+    return [id === block.id ? block : { ...block, id }];
+  });
 }
 
 export function parseTemplateInput(raw: unknown): Result<TemplateInput> {

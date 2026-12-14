@@ -56,7 +56,15 @@ function historyContent(message: Message) {
     if (draft.savedId) notes.push(`\n[Created project "${draft.plan.name}" (${draft.savedId})]`);
     else notes.push(`\n[Draft project plan for review: ${JSON.stringify(draft.plan)}]`);
   }
-  return message.content + notes.join("");
+  // Notes first: if a long reply is cut, the ids the model needs stay.
+  return notes.length ? `${notes.join("").trimStart()}
+
+${message.content}` : message.content;
+}
+
+// A reply that ended in an error or was stopped before it said anything.
+function failed(message: Message) {
+  return Boolean(message.error) || message.content === stoppedText;
 }
 
 // One conversation shared by the dashboard and the side panel, so a chat started
@@ -72,7 +80,20 @@ export function useFlawiuszChat() {
 
   const busy = status !== null;
 
-  async function send(text: string, chosenProjectId?: number | null) {
+  function send(text: string, chosenProjectId?: number | null) {
+    return ask(messages, text, chosenProjectId);
+  }
+
+  // Sends the last question again in place of its failed or stopped reply.
+  function retry() {
+    const [question, reply] = messages.slice(-2);
+    if (busy || question?.role !== "user" || !reply || !failed(reply)) return;
+    const earlier = messages.slice(0, -2);
+    setMessages(earlier);
+    return ask(earlier, question.content, question.chosenProjectId);
+  }
+
+  async function ask(messages: Message[], text: string, chosenProjectId?: number | null) {
     const prompt = text.trim();
     if (!prompt || busy) return;
 
@@ -253,7 +274,10 @@ export function useFlawiuszChat() {
     setMessages([]);
   }
 
-  return { messages, status, busy, send, saveProposal, createProject, editProjectPlan, stop, reset };
+  const last = messages.at(-1);
+  const canRetry = !busy && last !== undefined && last.role === "assistant" && failed(last);
+
+  return { messages, status, busy, canRetry, send, retry, saveProposal, createProject, editProjectPlan, stop, reset };
 }
 
 export type FlawiuszChat = ReturnType<typeof useFlawiuszChat>;

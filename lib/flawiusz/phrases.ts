@@ -15,6 +15,8 @@ export function randomBusyPhrase() {
 
 export const unavailableMessage = "Flawiusz is unavailable right now. Please try again later.";
 
+export const notSetUpMessage = "Flawiusz is not set up on this server yet. Ask an administrator to add a model API key.";
+
 export const stuckMessage = "Flawiusz got stuck and stopped. Please try rephrasing your request.";
 
 export const emptyReplyMessage = "Flawiusz did not come up with an answer. Please try again or rephrase your request.";

@@ -99,6 +99,26 @@ test("charts that were removed turn into what replaced them", () => {
   ]);
 });
 
+test("every block keeps an id of its own, and removed charts never add a second attention list", () => {
+  const blocks = parseBlocks([
+    { id: "a", type: "heading", text: "One" },
+    { id: "a", type: "heading", text: "Two" },
+    { id: "m", type: "chart", kind: "priorityMatrix", title: "Converted" },
+    { id: "m", type: "insights", title: "Mine" },
+    { id: "x", type: "chart", kind: "priorityMatrix", title: "Converted again" },
+  ]);
+  assert.deepEqual(blocks.map((block) => block.type), ["heading", "heading", "insights"]);
+  assert.equal((blocks[2] as { title: string }).title, "Mine");
+  assert.equal(new Set(blocks.map((block) => block.id)).size, blocks.length);
+  assert.equal(blocks[0].id, "a");
+
+  const converted = parseBlocks([
+    { id: "c", type: "chart", kind: "priorityMatrix", title: "First" },
+    { id: "d", type: "chart", kind: "priorityMatrix", title: "Second" },
+  ]);
+  assert.deepEqual(converted.map((block) => block.id), ["c"]);
+});
+
 test("planned duration counts both the first and the last day", () => {
   const duration = (startDate: string, endDate: string) => buildVariables(project([], { startDate, endDate }), "2026-11-25").duration;
   assert.equal(duration("2026-11-10", "2026-11-10"), "1 day");

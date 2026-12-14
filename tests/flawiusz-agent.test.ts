@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import { runFlawiusz, type AgentEvent } from "../lib/flawiusz/agent";
-import { emptyReplyMessage, stuckMessage } from "../lib/flawiusz/phrases";
+import { emptyReplyMessage, notSetUpMessage, stuckMessage } from "../lib/flawiusz/phrases";
 import { flawiuszTools } from "../lib/flawiusz/tools/tool-list";
 import { mcpWriteTools } from "../lib/mcp/server";
 
@@ -77,6 +77,16 @@ test("keeps the prompt prefix identical across many steps", async () => {
     assert.deepEqual(request.messages[0], requests[0].messages[0]);
   }
   assert.ok(!events.some((event) => event.type === "error"));
+});
+
+test("says Flawiusz is not set up, rather than unavailable, without a model", async () => {
+  delete process.env.LLM_API_KEY;
+  stubModel(() => [{ content: "Hi" }]);
+
+  const events = await run();
+
+  assert.equal(requests.length, 0);
+  assert.deepEqual(events, [{ type: "error", message: notSetUpMessage }]);
 });
 
 test("stops a turn that runs past fifty model steps", async () => {
