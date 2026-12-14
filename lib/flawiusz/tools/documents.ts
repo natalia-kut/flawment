@@ -197,7 +197,7 @@ export const getTemplateFormat = defineTool({
         // Last, so smaller models still have it in mind when they reply.
         reminder:
           (client === "mcp"
-            ? "Nothing is saved yet, and MCP cannot save templates: give the user the template to add in Flawment, on the Documents page or by asking Flawiusz. "
+            ? "Nothing is saved yet. Save with save_template only if you have it and the user asks you to; otherwise give the user the template to add in Flawment, on the Documents page or by asking Flawiusz. "
             : "Nothing is saved yet. Show the template with propose_template; the user saves it from there. ") +
           "{{variables}} and block types are for template blocks only, never for replies. " +
           "The header already shows the project name, owner, dates and generation date; start with the content.",
@@ -256,8 +256,8 @@ export const saveTemplateTool = defineTool({
   name: "save_template",
   description:
     "Saves a custom document template so it appears on the app's Documents page. Only use it when the user " +
-    "asks you to save without a proposal. Omit template_id to create a new one; pass a custom template's id " +
-    "to replace it. Built-ins cannot be changed.",
+    "explicitly asks you to save. Omit template_id to create a new one; pass a custom template's id " +
+    "to replace it, which overwrites it. Built-ins cannot be changed.",
   status: "Stacking the template log by log…",
   input: templateSchema,
   async run(args, context) {

@@ -5,17 +5,20 @@ import type { FlawiuszTool } from "@/lib/flawiusz/tools/define";
 import { flawiuszTools, runDefinedTool } from "@/lib/flawiusz/tools/tool-list";
 
 /**
- * The Flawiusz tools that MCP clients may call: read-only, and none that draws
- * buttons or cards in the chat (`show`). A tool reaches MCP only by being named
- * here, never by being added to Flawiusz.
+ * The Flawiusz tools that every MCP client may call: read-only, and none that
+ * draws buttons or cards in the chat (`show`). A tool reaches MCP only by being
+ * named here or in the write list below, never by being added to Flawiusz.
  */
 export const mcpToolNames = [
   "get_current_date", "list_projects", "get_project", "list_tasks", "get_task", "summarize_week",
   "get_template_format", "list_templates", "render_document",
 ] as const;
 
-// Its chat card (`show`) is never drawn here: MCP only runs it.
+// Only for tokens with MCP_WRITE. Their chat cards (`show`) are never drawn here: MCP only runs them.
 const mcpFlawiuszWriteNames = ["create_task", "update_task_status", "add_comment", "save_template"] as const;
+
+// Replaces a saved template when given its id, without checking for edits made meanwhile.
+const destructiveNames = new Set<string>(["save_template"]);
 
 function flawiuszTool(name: string) {
   const tool = flawiuszTools.find((candidate) => candidate.name === name);
@@ -38,7 +41,7 @@ export function createMcpServer(actor: Actor & { scopes: ApiScope[] }) {
   const register = (tool: FlawiuszTool, readOnly: boolean) => server.registerTool(tool.name, {
     description: tool.description,
     inputSchema: tool.input,
-    annotations: { readOnlyHint: readOnly, destructiveHint: false, openWorldHint: false },
+    annotations: { readOnlyHint: readOnly, destructiveHint: destructiveNames.has(tool.name), openWorldHint: false },
   }, async (args) => {
     const result = await runDefinedTool(tool, args, { actor, chosenProjectId: undefined, client: "mcp" });
     return result.ok

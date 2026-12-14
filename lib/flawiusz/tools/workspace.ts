@@ -208,7 +208,7 @@ export const findPlanningCandidates = defineTool({
         skills: person.skills,
         recentProjects: person.memberships.map(({ project, role }) => ({ ...project, role })),
         visibleCompletedProjectCount: person._count.memberships,
-        available: person.absences.length === 0,
+        no_recorded_absence: person.absences.length === 0,
         absences: person.absences.map(({ start_date, end_date }) => ({
           from: start_date.toISOString().slice(0, 10), to: end_date.toISOString().slice(0, 10),
         })),

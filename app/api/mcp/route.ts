@@ -3,8 +3,9 @@ import { bearerToken, userFromToken } from "@/lib/auth/api-tokens";
 import { createMcpServer } from "@/lib/mcp/server";
 
 /**
- * Flawment for MCP clients (Claude, Cursor, VS Code), read-only, with a personal
- * access token for AI assistants: `Authorization: Bearer flw_…`. Stateless: a
+ * Flawment for MCP clients (Claude, Cursor, VS Code), with a personal access
+ * token for AI assistants: `Authorization: Bearer flw_…`. It reads with MCP_READ
+ * and can also make changes with MCP_WRITE. Stateless: a
  * serverless function keeps nothing between calls, so each request gets its own
  * server, acting as the token's owner.
  */
