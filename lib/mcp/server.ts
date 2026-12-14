@@ -3,7 +3,6 @@ import type { Actor } from "@/lib/rbac";
 import type { ApiScope } from "@/src/generated/prisma/enums";
 import type { FlawiuszTool } from "@/lib/flawiusz/tools/define";
 import { flawiuszTools, runDefinedTool } from "@/lib/flawiusz/tools/tool-list";
-import { addCommentTool, createTaskTool, updateTaskStatus } from "./write-tools";
 
 /**
  * The Flawiusz tools that MCP clients may call: read-only, and none that draws
@@ -11,12 +10,12 @@ import { addCommentTool, createTaskTool, updateTaskStatus } from "./write-tools"
  * here, never by being added to Flawiusz.
  */
 export const mcpToolNames = [
-  "get_current_date", "list_projects", "get_project", "list_tasks", "get_task",
+  "get_current_date", "list_projects", "get_project", "list_tasks", "get_task", "summarize_week",
   "get_template_format", "list_templates", "render_document",
 ] as const;
 
 // Its chat card (`show`) is never drawn here: MCP only runs it.
-const mcpFlawiuszWriteNames = ["save_template"] as const;
+const mcpFlawiuszWriteNames = ["create_task", "update_task_status", "add_comment", "save_template"] as const;
 
 function flawiuszTool(name: string) {
   const tool = flawiuszTools.find((candidate) => candidate.name === name);
@@ -30,7 +29,7 @@ export function mcpTools() {
 
 /** For tokens that allow changes. */
 export function mcpWriteTools(): FlawiuszTool[] {
-  return [createTaskTool, updateTaskStatus, addCommentTool, ...mcpFlawiuszWriteNames.map(flawiuszTool)];
+  return mcpFlawiuszWriteNames.map(flawiuszTool);
 }
 
 /** A server for one request, acting as the person the access token belongs to, with what the token allows. */

@@ -19,6 +19,14 @@ const projectValues = (project: { name: string; description: string | null; stat
   start_date: project.start_date.toISOString().slice(0, 10), end_date: project.end_date?.toISOString().slice(0, 10) ?? "",
 });
 const sameText = (_key: string, a: string, b: string) => normalizeNewlines(a) === normalizeNewlines(b);
+
+export async function canStartProject(actor: Actor, db: Prisma.TransactionClient = prisma) {
+  const user = await db.user.findUnique({
+    where: { id: actor.id, is_active: true },
+    select: { role: true, job_title: { select: { can_lead: true } } },
+  });
+  return user?.role === "SUPER_ADMIN" || Boolean(user?.job_title?.can_lead);
+}
 /** The roles you can give someone; there is one owner, the person who created the project. */
 const assignableRoles: ProjectRole[] = ["COORDINATOR", "CONTRIBUTOR"];
 const statuses: ProjectStatus[] = ["TO_DO", "IN_PROGRESS", "COMPLETED", "ARCHIVED", "CANCELLED"];
@@ -65,10 +73,7 @@ export async function mutateProject(actor: Actor, data: FormData) {
     const operation = field(data, "operation");
     if (operation === "create") {
       // Projects are started by managers (a managerial job title) or a super admin.
-      if (actor.role !== "SUPER_ADMIN") {
-        const user = await tx.user.findUnique({ where: { id: actor.id }, select: { job_title: { select: { can_lead: true } } } });
-        if (!user?.job_title?.can_lead) throw new ProjectError("Only managers can start a project.");
-      }
+      if (!await canStartProject(actor, tx)) throw new ProjectError("Only managers can start a project.");
       return tx.project.create({ data: { ...projectInput(data), owner_id: actor.id, memberships: { create: { user_id: actor.id, role: "OWNER" } } } });
     }
     const projectId = id(field(data, "project_id"));

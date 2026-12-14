@@ -23,6 +23,7 @@ type ToolDefinition<Input extends z.ZodObject, Output> = {
   description: string;
   // Shown in the chat while the tool runs.
   status: string;
+  changesWorkspace?: boolean;
   input: Input;
   run: (args: z.infer<Input>, context: ToolContext) => Promise<ToolResult<Output>>;
   show?: (value: Output, emit: (event: AgentEvent) => void) => ToolOutcome;

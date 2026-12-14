@@ -115,6 +115,47 @@ the chat then shows that the assistant is not set up.
 
 3. Restart `npm run dev`.
 
+### Demo Flawiusz
+
+Load the optional fixture into a migrated local development database. From
+PowerShell at the repo root:
+
+```powershell
+Get-Content -Raw prisma/seed-flawiusz-demo.sql | docker compose exec -T db psql -v ON_ERROR_STOP=1 -U app_user -d flawment
+```
+
+In a POSIX shell, use
+`docker compose exec -T db psql -v ON_ERROR_STOP=1 -U app_user -d flawment < prisma/seed-flawiusz-demo.sql`.
+Sign in as `flawiusz.demo.manager@example.test` with `FlawiuszDemo2026!`.
+The fixture uses the current Warsaw week. Rerunning resets the seeded tasks
+and moves the fictional time off to next week.
+
+1. Ask **“Plan a demo dashboard for next week with an API, a React UI and
+   accessibility checks. Consider only Adam Demo, Ola Demo and Nina Demo.
+   Check availability and explain who fits. Show me a draft.”**
+2. Expand **Tool activity** to see completed tool calls and their outcomes.
+   The staffing lookup uses skills, job titles, visible completed-project
+   memberships, recorded time off and the visible open-task count.
+3. Open **Edit plan**, change a task or assignee, and click **Apply edits**.
+   The draft stays in chat. **Create project** rechecks permissions and time off
+   before saving the project, tasks and memberships together.
+4. Ask **“Summarize last week for [Demo] Customer Portal. What was completed,
+   and what was due that week and is still open?”** Expect **3 created,
+   2 completed, and 2 due and still open**. Nina Demo is away the following
+   Monday through Friday. Expand **Tool activity** to see `summarize_week`.
+
+To show tool calls in a demo, expand **Tool activity** by the staffing
+recommendation or weekly summary.
+
+Flawiusz is scoped to Flawment and project work. Its tools use the signed-in
+person's permissions. Project creation requires approval on the draft card.
+Staffing suggestions are based on recorded data and cannot guarantee someone
+has capacity. Weekly summaries use recorded completion dates and the task's
+current state, so they omit reopened tasks and older completions without a
+recorded date. The tool activity shows names and outcomes. Chat-only draft
+cards stay in the app, while read tools such as the weekly summary also work
+through MCP.
+
 ## Set up integrations
 
 Notifications work without any setup. For the rest:

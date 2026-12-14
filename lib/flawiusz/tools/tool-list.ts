@@ -3,7 +3,8 @@ import { getCurrentDate } from "./date";
 import type { FlawiuszTool, ToolContext, ToolResult } from "./define";
 import { getTemplateFormat, listTemplates, proposeTemplate, renderDocument, saveTemplateTool } from "./documents";
 import { askProject, listProjects } from "./projects";
-import { getProject, getTask, listTasks } from "./workspace";
+import { findPlanningCandidates, getProject, getTask, listTasks, proposeProjectPlan, summarizeWeek } from "./workspace";
+import { addCommentTool, createTaskTool, updateTaskStatus } from "./task-writes";
 
 export type { FlawiuszTool, ToolContext, ToolResult } from "./define";
 export type { TemplateProposal } from "./documents";
@@ -16,6 +17,12 @@ export const flawiuszTools: FlawiuszTool[] = [
   getProject,
   listTasks,
   getTask,
+  summarizeWeek,
+  createTaskTool,
+  updateTaskStatus,
+  addCommentTool,
+  findPlanningCandidates,
+  proposeProjectPlan,
   askProject,
   listTemplates,
   renderDocument,
@@ -29,7 +36,7 @@ export async function runTool(name: string, args: unknown, context: ToolContext)
   return runDefinedTool(tool, args, context);
 }
 
-/** Checks the arguments and runs the tool; also for tools outside Flawiusz's list (MCP's own). */
+/** Validates and executes a tool for either chat or MCP. */
 export async function runDefinedTool(tool: FlawiuszTool, args: unknown, context: ToolContext): Promise<ToolResult> {
   const parsed = tool.input.safeParse(args ?? {});
   if (!parsed.success) {

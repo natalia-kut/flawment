@@ -4,14 +4,11 @@ import { visibleProjects } from "@/lib/rbac";
 import { addComment } from "@/lib/tasks/comments";
 import { changeTaskStatus, createTask, TaskError, taskStatuses } from "@/lib/tasks/service";
 import { taskPriorities } from "@/lib/documents/types";
-import { defineTool, type ToolResult } from "@/lib/flawiusz/tools/define";
-import { day, recordId } from "@/lib/flawiusz/tools/inputs";
+import { defineTool, type ToolResult } from "./define";
+import { day, recordId } from "./inputs";
 
 /**
- * Changes an MCP client may make with a token that allows them. Each goes through
- * the same service as the app, so permissions, stale-save checks, notifications
- * and Slack or Discord messages work as if the person had clicked. Not Flawiusz
- * tools: in the chat, changes go through cards the person confirms.
+ * Chat and MCP share the app's task services, permissions, and notifications.
  */
 
 function form(values: Record<string, string | number | undefined>) {
@@ -34,6 +31,7 @@ export const createTaskTool = defineTool({
   name: "create_task",
   description: "Adds a task to a project. Contributors may assign it only to themselves. Returns the new task's id.",
   status: "Adding the task…",
+  changesWorkspace: true,
   input: z.object({
     project_id: recordId,
     title: z.string().trim().min(1).max(150),
@@ -55,6 +53,7 @@ export const updateTaskStatus = defineTool({
   name: "update_task_status",
   description: "Moves a task to another status, as on the board. People who are not managing the project may move only tasks they created or are assigned.",
   status: "Moving the task…",
+  changesWorkspace: true,
   input: z.object({ task_id: recordId, status: z.enum(taskStatuses as [string, ...string[]]) }),
   async run({ task_id, status }, { actor }) {
     if (!actor) return { ok: false, error: "Sign in first." };
@@ -70,6 +69,7 @@ export const addCommentTool = defineTool({
   name: "add_comment",
   description: "Adds a comment to a task, or a reply when parent_id names a comment on it. The body is Markdown.",
   status: "Writing the comment…",
+  changesWorkspace: true,
   input: z.object({ task_id: recordId, body: z.string().trim().min(1).max(10000), parent_id: recordId.optional() }),
   async run({ task_id, body, parent_id }, { actor }) {
     if (!actor) return { ok: false, error: "Sign in first." };
