@@ -189,7 +189,8 @@ Notifications work without any setup. For the rest:
   security**; Flawment shows the command that adds it to Claude Code. Other clients use
   `/api/mcp` with the header `Authorization: Bearer <token>`. A read token sees projects, tasks,
   the people its owner works with, their time off, the owner's notifications and documents
-  written from templates, as its owner does; a token that may also make changes adds, edits and
+  written from templates, as its owner does, and for those who may start projects, who could
+  staff a new one; a token that may also make changes adds, edits and
   moves tasks, comments and saves templates, with the app's own permissions and notifications.
   Emails are only drafted in the app's chat, never through MCP.
 - **Calendar feed and access tokens:** on **My profile → Sign-in & security**. Google
