@@ -5,10 +5,12 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { saveTemplate } from "@/lib/documents/actions";
 import { templateGoneMessage } from "@/lib/documents/template-schema";
 import { applyProjectPlan } from "@/lib/flawiusz/project-plan-action";
+import type { EmailDraft } from "@/lib/flawiusz/email";
+import { sendChatEmail } from "@/lib/flawiusz/email-action";
 import type { ProjectPlanProposal } from "@/lib/flawiusz/project-plan-schema";
 import type { AgentEvent } from "@/lib/flawiusz/agent";
 import { busyPhrases, unavailableMessage } from "@/lib/flawiusz/phrases";
-import type { ProjectChoice, TemplateProposal } from "@/lib/flawiusz/tools/tool-list";
+import type { ChoiceQuestion, ProjectChoice, TemplateProposal } from "@/lib/flawiusz/tools/tool-list";
 import { blockDetail, blockLabels } from "./labels";
 
 // Shown when the user stops Flawiusz before it wrote anything; never sent back to the model.
@@ -19,6 +21,8 @@ type SavedTemplate = { id: string; name: string };
 // gone: the template it would change was deleted meanwhile, so it can only be saved as a new one.
 export type ChatProposal = TemplateProposal & { savedId?: string; saving?: boolean; error?: string; gone?: boolean };
 export type ChatProjectPlan = ProjectPlanProposal & { savedId?: number; saving?: boolean; error?: string };
+// sent: how many people it reached; failed: who it did not, and can be tried again.
+export type ChatEmailDraft = EmailDraft & { sending?: boolean; sent?: number; failed?: number[]; error?: string };
 
 type Message = {
   id: number;
@@ -27,6 +31,9 @@ type Message = {
   templates: SavedTemplate[];
   proposals: ChatProposal[];
   projectPlans?: ChatProjectPlan[];
+  emailDrafts?: ChatEmailDraft[];
+  // A question asked with answers to click.
+  choice?: ChoiceQuestion;
   toolActivity?: { name: string; ok: boolean }[];
   // Projects offered as buttons when Flawiusz asks which project a template is for.
   projectChoices: ProjectChoice[];
@@ -58,6 +65,16 @@ function historyContent(message: Message) {
     if (draft.savedId) notes.push(`\n[Created project "${draft.plan.name}" (${draft.savedId})]`);
     else notes.push(`\n[Draft project plan for review: ${JSON.stringify(draft.plan)}]`);
   }
+  if (message.choice) notes.push(`
+[Asked "${message.choice.question}" with answers: ${message.choice.options.join("; ")}]`);
+  for (const draft of message.emailDrafts ?? []) {
+    const people = draft.to.map((person) => `${person.name} (${person.id})`).join(", ");
+    notes.push(draft.sent
+      ? `
+[Sent email "${draft.subject}" to ${people}${draft.failed?.length ? `; it did not reach ${draft.failed.join(", ")}` : ""}]`
+      : `
+[Email draft to ${people}, not sent yet. Subject: ${draft.subject}. Body: ${draft.body}]`);
+  }
   // Notes first: if a long reply is cut, the ids the model needs stay.
   return notes.length ? `${notes.join("").trimStart()}
 
@@ -74,6 +91,7 @@ function readConversation(key: string): Message[] {
       ...message,
       proposals: message.proposals.map((proposal) => ({ ...proposal, saving: false })),
       projectPlans: message.projectPlans?.map((plan) => ({ ...plan, saving: false })),
+      emailDrafts: message.emailDrafts?.map((draft) => ({ ...draft, sending: false })),
       ...(saved.answering && index === saved.messages.length - 1 && message.role === "assistant" && !message.error
         ? { content: message.content || stoppedText }
         : {}),
@@ -166,6 +184,8 @@ export function useFlawiuszChat(userId: number) {
       message.templates.length > 0 ||
       message.proposals.length > 0 ||
       Boolean(message.projectPlans?.length) ||
+      Boolean(message.emailDrafts?.length) ||
+      Boolean(message.choice) ||
       message.projectChoices.length > 0 ||
       (message.content && message.content !== stoppedText && !message.error);
     const history = [...messages.filter(keep), question].map(
@@ -205,6 +225,12 @@ export function useFlawiuszChat(userId: number) {
           break;
         case "project-plan":
           update((message) => ({ ...message, projectPlans: [...(message.projectPlans ?? []), event.proposal] }));
+          break;
+        case "choices":
+          update((message) => ({ ...message, choice: event.choice }));
+          break;
+        case "email-draft":
+          update((message) => ({ ...message, emailDrafts: [...(message.emailDrafts ?? []), event.draft] }));
           break;
         case "error":
           update((message) => ({ ...message, error: event.message }));
@@ -315,6 +341,36 @@ export function useFlawiuszChat(userId: number) {
     } : message));
   }
 
+  // Only here does an email leave: when the user clicks Send on the draft.
+  async function sendEmail(messageId: number, index: number) {
+    const draft = messages.find((message) => message.id === messageId)?.emailDrafts?.[index];
+    const key = `email:${messageId}:${index}`;
+    if (!draft || pendingPlans.current.has(key)) return;
+    // After a partial failure, only the people it did not reach.
+    const recipients = draft.failed?.length ? draft.failed : draft.sent ? [] : draft.to.map((person) => person.id);
+    if (recipients.length === 0) return;
+    pendingPlans.current.add(key);
+    const change = (patch: (draft: ChatEmailDraft) => Partial<ChatEmailDraft>) => setMessages((current) => current.map((message) =>
+      message.id === messageId ? {
+        ...message,
+        emailDrafts: message.emailDrafts?.map((item, position) => position === index ? { ...item, ...patch(item) } : item),
+      } : message,
+    ));
+    change(() => ({ sending: true, error: undefined }));
+    try {
+      const result = await sendChatEmail(recipients, draft.subject, draft.body);
+      if (!result.ok) change(() => ({ sending: false, error: result.error }));
+      else change((item) => ({
+        sending: false, sent: (item.sent ?? 0) + result.sent, failed: result.failed,
+        error: result.failed.length ? "The email did not reach everyone. Try again to send it to the rest." : undefined,
+      }));
+    } catch {
+      change(() => ({ sending: false, error: "The email could not be sent. Try again." }));
+    } finally {
+      pendingPlans.current.delete(key);
+    }
+  }
+
   function reset() {
     stop();
     setMessages([]);
@@ -323,7 +379,7 @@ export function useFlawiuszChat(userId: number) {
   const last = messages.at(-1);
   const canRetry = !busy && last !== undefined && last.role === "assistant" && failed(last);
 
-  return { messages, status, busy, canRetry, send, retry, saveProposal, createProject, editProjectPlan, stop, reset };
+  return { messages, status, busy, canRetry, send, retry, saveProposal, createProject, editProjectPlan, sendEmail, stop, reset };
 }
 
 export type FlawiuszChat = ReturnType<typeof useFlawiuszChat>;

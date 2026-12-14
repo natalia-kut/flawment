@@ -3,27 +3,40 @@ import { getCurrentDate } from "./date";
 import type { FlawiuszTool, ToolContext, ToolResult } from "./define";
 import { getTemplateFormat, listTemplates, proposeTemplate, renderDocument, saveTemplateTool } from "./documents";
 import { askProject, listProjects } from "./projects";
-import { findPlanningCandidates, getProject, getTask, listTasks, proposeProjectPlan, summarizeWeek } from "./workspace";
-import { addCommentTool, createTaskTool, updateTaskStatus } from "./task-writes";
+import { countTasks, findPlanningCandidates, getProject, getTask, listTasks, proposeProjectPlan, summarizeWeek } from "./workspace";
+import { addCommentTool, createTaskTool, updateTask, updateTaskStatus } from "./task-writes";
+import { findPeople, getCurrentUser, listAbsences } from "./people";
+import { listNotifications } from "./notifications";
+import { draftEmail } from "./email";
+import { askUser } from "./ask";
 
 export type { FlawiuszTool, ToolContext, ToolResult } from "./define";
 export type { TemplateProposal } from "./documents";
 export type { ProjectChoice } from "./projects";
+export type { ChoiceQuestion } from "./ask";
 
 export const flawiuszTools: FlawiuszTool[] = [
   getCurrentDate,
+  getCurrentUser,
   getTemplateFormat,
   listProjects,
   getProject,
   listTasks,
   getTask,
+  countTasks,
   summarizeWeek,
+  findPeople,
+  listAbsences,
+  listNotifications,
   createTaskTool,
+  updateTask,
   updateTaskStatus,
   addCommentTool,
+  draftEmail,
   findPlanningCandidates,
   proposeProjectPlan,
   askProject,
+  askUser,
   listTemplates,
   renderDocument,
   proposeTemplate,

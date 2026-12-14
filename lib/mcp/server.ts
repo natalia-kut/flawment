@@ -10,12 +10,14 @@ import { flawiuszTools, runDefinedTool } from "@/lib/flawiusz/tools/tool-list";
  * named here or in the write list below, never by being added to Flawiusz.
  */
 export const mcpToolNames = [
-  "get_current_date", "list_projects", "get_project", "list_tasks", "get_task", "summarize_week",
+  "get_current_date", "get_current_user", "list_projects", "get_project", "list_tasks", "get_task", "count_tasks",
+  "summarize_week", "find_people", "list_absences", "list_notifications",
   "get_template_format", "list_templates", "render_document",
 ] as const;
 
 // Only for tokens with MCP_WRITE. Their chat cards (`show`) are never drawn here: MCP only runs them.
-const mcpFlawiuszWriteNames = ["create_task", "update_task_status", "add_comment", "save_template"] as const;
+// Email stays in the chat, where a person reads the draft and clicks Send.
+const mcpFlawiuszWriteNames = ["create_task", "update_task", "update_task_status", "add_comment", "save_template"] as const;
 
 // Replaces a saved template when given its id, without checking for edits made meanwhile.
 const destructiveNames = new Set<string>(["save_template"]);

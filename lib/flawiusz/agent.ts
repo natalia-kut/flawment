@@ -2,6 +2,8 @@ import { z } from "zod";
 import { llmConfig, streamCompletion, type ChatMessage, type ToolSpec } from "./llm";
 import { emptyReplyMessage, notSetUpMessage, randomBusyPhrase, stuckMessage } from "./phrases";
 import { systemPrompt } from "./prompt";
+import type { EmailDraft } from "./email";
+import type { ChoiceQuestion } from "./tools/ask";
 import type { ProjectPlanProposal } from "./project-plan-schema";
 import { flawiuszTools, runTool, type ProjectChoice, type TemplateProposal, type ToolContext } from "./tools/tool-list";
 
@@ -17,6 +19,8 @@ export type AgentEvent =
   | { type: "proposal"; proposal: TemplateProposal }
   | { type: "projects"; projects: ProjectChoice[] }
   | { type: "project-plan"; proposal: ProjectPlanProposal }
+  | { type: "email-draft"; draft: EmailDraft }
+  | { type: "choices"; choice: ChoiceQuestion }
   | { type: "workspace-updated" }
   | { type: "tool-activity"; name: string; ok: boolean }
   | { type: "error"; message: string };

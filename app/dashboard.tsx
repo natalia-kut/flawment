@@ -166,15 +166,23 @@ export default function Dashboard({ chat, firstName, celebrations = [], workspac
               </p>
             )}
           </div>
+          {/* Only once there is a conversation to make bigger or to clear. */}
           {started && (
-            <button className="secondary-button" type="button" onClick={(event) => {
-              const hero = event.currentTarget.closest("section");
-              chat.reset();
-              // The button disappears with the conversation; the keyboard goes on to the message box.
-              hero?.querySelector("textarea")?.focus();
-            }}>New chat</button>
+            <div className="flawiusz-hero-actions">
+              <button className="secondary-button" type="button" onClick={(event) => {
+                const hero = event.currentTarget.closest("section");
+                chat.reset();
+                // The buttons disappear with the conversation; the keyboard goes on to the message box.
+                hero?.querySelector("textarea")?.focus();
+              }}>New chat</button>
+              <button className="secondary-button flawiusz-expand" type="button" aria-haspopup="dialog" aria-label="Expand chat"
+                title="Expand chat" onClick={() => setChatExpanded(true)}>
+                <svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9" />
+                </svg>
+              </button>
+            </div>
           )}
-          <button className="secondary-button" type="button" aria-haspopup="dialog" onClick={() => setChatExpanded(true)}>Expand chat</button>
         </div>
         {/* Always there, so screen readers already follow it when the first answer arrives. */}
         {!chatExpanded && <ChatLog chat={chat} className="in-hero" onOpenTemplate={onOpenTemplate} />}

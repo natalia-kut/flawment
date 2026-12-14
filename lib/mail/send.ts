@@ -1,6 +1,6 @@
 import { createTransport, type Transporter } from "nodemailer";
 
-export type Mail = { to: string; subject: string; text: string; html: string };
+export type Mail = { to: string; subject: string; text: string; html: string; replyTo?: string };
 
 /**
  * Whether the app sends email: only with an SMTP server in SMTP_URL (Mailpit locally,

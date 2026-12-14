@@ -74,8 +74,25 @@
   min-height: 36px;
 }
 
+.flawiusz-hero.started .flawiusz-hero-intro > .flawiusz-hero-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 6px;
+}
+
+.flawiusz-expand {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  padding: 0;
+}
+
+/* Drag the corner to make the conversation taller; Expand opens it full screen. */
 .flawiusz-log.in-hero {
   height: clamp(160px, 32dvh, 320px);
+  min-height: 160px;
+  max-height: 85dvh;
+  resize: vertical;
   margin: 0 -8px;
   padding: 14px 8px;
   border-top: 1px solid var(--border);
@@ -106,8 +123,14 @@
   margin: auto;
   padding: clamp(12px, 3vw, 36px);
 }
-.flawiusz-full-header { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-.flawiusz-full-header h2 { margin: 0 auto 0 0; }
+.flawiusz-full-header {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px;
+  padding-bottom: 14px; border-bottom: 1px solid var(--border);
+}
+.flawiusz-full-avatar { flex: 0 0 auto; border-radius: 50%; box-shadow: 0 4px 12px rgb(63 42 24 / 14%); }
+.flawiusz-full-title { flex: 1; min-width: 0; }
+.flawiusz-full-title h2 { margin: 0; font-size: 18px; letter-spacing: -0.3px; line-height: 1.2; }
+.flawiusz-full-title p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
 .flawiusz-log.in-full-chat { min-height: 0; overscroll-behavior: contain; }
 .flawiusz-project-plan { margin-top: 12px; padding: 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); }
 .flawiusz-project-plan h3 { margin: 0 0 8px; }
@@ -115,6 +138,28 @@
 .flawiusz-project-plan summary { cursor: pointer; font-weight: 600; }
 .flawiusz-project-plan li + li { margin-top: 10px; }
 .flawiusz-plan-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.flawiusz-choice { display: grid; gap: 10px; margin: 0; padding: 14px; border: 1px solid var(--accent-border); border-radius: 12px; background: var(--accent-soft); }
+.flawiusz-choice-question { margin: 0; font-weight: 650; }
+.flawiusz-choice-options { display: grid; gap: 6px; }
+.flawiusz-choice-option {
+  display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 1px solid var(--border); border-radius: 9px;
+  background: var(--card); color: var(--foreground); font: inherit; text-align: left; cursor: pointer;
+  transition: border-color 120ms ease, background 120ms ease;
+}
+.flawiusz-choice-option:hover { border-color: var(--accent); }
+.flawiusz-choice-option:has(input:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--card)); }
+.flawiusz-choice-option input { accent-color: var(--accent); }
+.flawiusz-choice > .primary-button { justify-self: start; }
+.flawiusz-choice:disabled { opacity: 0.6; }
+.flawiusz-choice:disabled .flawiusz-choice-option { cursor: default; }
+.flawiusz-choice:disabled .flawiusz-choice-hint { display: none; }
+.flawiusz-choice-hint { margin: 0; color: var(--muted); font-size: 12.5px; }
+.flawiusz-email { margin-top: 12px; padding: 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); }
+.flawiusz-email dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; }
+.flawiusz-email dt { color: var(--muted); }
+.flawiusz-email dd { margin: 0; font-weight: 600; }
+.flawiusz-email-body { margin: 12px 0; padding-top: 12px; border-top: 1px solid var(--border); white-space: pre-wrap; }
+.flawiusz-email-sent { margin: 0; color: var(--success, var(--accent)); font-weight: 600; }
 .flawiusz-plan-editor .flawiusz-plan-task-editor { padding: 12px; border: 1px solid var(--border); border-radius: 8px; }
 .flawiusz-plan-task-editor legend { padding: 0 4px; font-weight: 600; }
 .flawiusz-tool-activity { margin-top: 8px; color: var(--muted); font-size: 13px; }
@@ -311,6 +356,8 @@
   position: absolute;
   width: 1px;
   height: 0;
+  min-height: 0;
+  resize: none;
   margin: 0;
   padding: 0;
   border: 0;
@@ -362,10 +409,10 @@
 
 .flawiusz-message {
   max-width: 88%;
-  padding: 10px 13px;
+  padding: 12px 16px;
   border-radius: 13px;
   font-size: 14px;
-  line-height: 1.5;
+  line-height: 1.6;
   overflow-wrap: anywhere;
 }
 
@@ -425,9 +472,8 @@
   background: var(--card);
 }
 
-.flawiusz-message p,
-.flawiusz-message ul,
-.flawiusz-message ol {
+/* No specificity, so the spacing between blocks below applies to paragraphs and lists too. */
+:where(.flawiusz-message) :where(p, ul, ol) {
   margin: 0;
 }
 
@@ -437,7 +483,20 @@
 }
 
 .flawiusz-message > * + * {
-  margin-top: 10px;
+  margin-top: 12px;
+}
+
+/* A heading starts a new part of the answer, so it gets more room above than below. */
+.flawiusz-message > .chat-heading:not(:first-child) {
+  margin-top: 18px;
+}
+
+.flawiusz-message > .chat-heading + * {
+  margin-top: 6px;
+}
+
+.flawiusz-message li::marker {
+  color: var(--muted);
 }
 
 /* Tailwind's preflight removes list markers. */
@@ -456,7 +515,11 @@
 }
 
 .flawiusz-message li + li {
-  margin-top: 5px;
+  margin-top: 7px;
+}
+
+.flawiusz-message.assistant strong {
+  font-weight: 650;
 }
 
 .flawiusz-choices {

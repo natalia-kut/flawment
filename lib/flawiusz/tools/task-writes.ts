@@ -2,7 +2,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { visibleProjects } from "@/lib/rbac";
 import { addComment } from "@/lib/tasks/comments";
-import { changeTaskStatus, createTask, TaskError, taskStatuses } from "@/lib/tasks/service";
+import { changeTaskStatus, createTask, patchTask, TaskError, taskStatuses } from "@/lib/tasks/service";
 import { taskPriorities } from "@/lib/documents/types";
 import { defineTool, type ToolResult } from "./define";
 import { day, recordId } from "./inputs";
@@ -46,6 +46,33 @@ export const createTaskTool = defineTool({
     return service(() => createTask(actor, form({
       project_id, title, description, priority, deadline, assigned_to: assignee_id, stage_id,
     })));
+  },
+});
+
+export const updateTask = defineTool({
+  name: "update_task",
+  description: "Changes a task's title, description, priority, deadline, assignee or stage; only the fields given change. Use null for deadline, assignee_id or stage_id to clear it. For the status use update_task_status. Contributors may edit only tasks they added, and assign only themselves.",
+  status: "Updating the task…",
+  changesWorkspace: true,
+  input: z.object({
+    task_id: recordId,
+    title: z.string().trim().min(1).max(150).optional(),
+    description: z.string().max(5000).optional(),
+    priority: z.enum(taskPriorities).optional(),
+    deadline: day.nullable().optional(),
+    assignee_id: recordId.nullable().optional(),
+    stage_id: recordId.nullable().optional(),
+  }),
+  async run({ task_id, title, description, priority, deadline, assignee_id, stage_id }, { actor }) {
+    if (!actor) return { ok: false, error: "Sign in first." };
+    const task = await prisma.task.findFirst({ where: { id: task_id, project: visibleProjects(actor) }, select: { project_id: true } });
+    if (!task) return { ok: false, error: "Task unavailable." };
+    const blank = (value: string | number | null | undefined) => value === null ? "" : value;
+    const result = await service(() => patchTask(actor, form({
+      project_id: task.project_id, task_id, title, description, priority,
+      deadline: blank(deadline), assigned_to: blank(assignee_id), stage_id: blank(stage_id),
+    })));
+    return result.ok ? { ok: true, value: { id: task_id, updated: true } } : result;
   },
 });
 
