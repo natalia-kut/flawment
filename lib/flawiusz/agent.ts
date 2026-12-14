@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { llmConfig, streamCompletion, type ChatMessage, type ToolSpec } from "./llm";
-import { emptyReplyMessage, randomBusyPhrase, stuckMessage, unavailableMessage } from "./phrases";
+import { emptyReplyMessage, notSetUpMessage, randomBusyPhrase, stuckMessage } from "./phrases";
 import { systemPrompt } from "./prompt";
 import type { ProjectPlanProposal } from "./project-plan-schema";
 import { flawiuszTools, runTool, type ProjectChoice, type TemplateProposal, type ToolContext } from "./tools/tool-list";
@@ -40,7 +40,7 @@ export async function runFlawiusz(
   const config = llmConfig();
   if (!config) {
     console.error("Flawiusz is not configured: set LLM_BASE_URL, LLM_MODEL and LLM_API_KEY in .env.");
-    emit({ type: "error", message: unavailableMessage });
+    emit({ type: "error", message: notSetUpMessage });
     return;
   }
 

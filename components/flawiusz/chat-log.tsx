@@ -34,8 +34,12 @@ export function ChatLog({
   // While Flawiusz works, its status shows inside the reply bubble it is writing.
   const workingId = chat.busy ? chat.messages.at(-1)?.id : undefined;
 
+  // The preview dialog sits outside the log, which screen readers announce as it changes;
+  // aria-busy holds the announcement until the whole answer is there.
   return (
-    <div className={`flawiusz-log ${className}`} ref={logRef} role="log" aria-label="Chat messages" tabIndex={0}
+    <>
+    <div className={`flawiusz-log ${className}`} ref={logRef} role="log" aria-label="Chat messages" aria-busy={chat.busy}
+      tabIndex={chat.messages.length ? 0 : -1}
       onScroll={(event) => {
         const log = event.currentTarget;
         followLatest.current = log.scrollHeight - log.scrollTop - log.clientHeight < 48;
@@ -93,6 +97,11 @@ export function ChatLog({
                 </div>
               ))}
               {message.error && <p className="flawiusz-error" role="alert">{message.error}</p>}
+              {chat.canRetry && message.id === chat.messages.at(-1)?.id && (
+                <button type="button" className="secondary-button flawiusz-retry" onClick={() => void chat.retry()}>
+                  Try again
+                </button>
+              )}
               {message.id === workingId && (
                 <p className="flawiusz-status">
                   <span className="flawiusz-typing" aria-hidden="true">
@@ -107,6 +116,7 @@ export function ChatLog({
           )}
         </div>
       ))}
+    </div>
 
       {previewing && previewed && (
         <TemplatePreviewDialog
@@ -118,6 +128,6 @@ export function ChatLog({
           template={proposalTemplate(previewed)}
         />
       )}
-    </div>
+    </>
   );
 }

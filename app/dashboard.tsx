@@ -167,11 +167,17 @@ export default function Dashboard({ chat, firstName, celebrations = [], workspac
             )}
           </div>
           {started && (
-            <button className="secondary-button" type="button" onClick={chat.reset}>New chat</button>
+            <button className="secondary-button" type="button" onClick={(event) => {
+              const hero = event.currentTarget.closest("section");
+              chat.reset();
+              // The button disappears with the conversation; the keyboard goes on to the message box.
+              hero?.querySelector("textarea")?.focus();
+            }}>New chat</button>
           )}
           <button className="secondary-button" type="button" aria-haspopup="dialog" onClick={() => setChatExpanded(true)}>Expand chat</button>
         </div>
-        {started && !chatExpanded && <ChatLog chat={chat} className="in-hero" onOpenTemplate={onOpenTemplate} />}
+        {/* Always there, so screen readers already follow it when the first answer arrives. */}
+        {!chatExpanded && <ChatLog chat={chat} className="in-hero" onOpenTemplate={onOpenTemplate} />}
         <Composer chat={chat} placeholder="e.g. What should I focus on this week?" />
       </section>
       {chatExpanded && <FullChat chat={chat} onClose={() => setChatExpanded(false)} onOpenTemplate={(id) => {

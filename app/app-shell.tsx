@@ -72,7 +72,9 @@ export default function AppShell({ documents, projects, tasks, task, profile, te
     : visibleNavigation.find((item) => item.toLowerCase() === view) ?? null;
   const adminPage = !accountView && activePage === null && adminOnly.some((item) => item.toLowerCase() === view);
   const [chatOpen, setChatOpen] = useState(false);
-  const [requestedTemplateId, setRequestedTemplateId] = useState<string | null>(null);
+  // A template Flawiusz asked to open: each request has its own number, so asking for the
+  // same template again still reopens it, and the id is let go once the user leaves Documents.
+  const [templateRequest, setTemplateRequest] = useState<{ id: string | null; number: number }>({ id: null, number: 0 });
   const chat = useFlawiuszChat();
   const [collapsed, setCollapsed] = useState(sidebarCollapsed);
 
@@ -85,6 +87,11 @@ export default function AppShell({ documents, projects, tasks, task, profile, te
     ?? (accountView === "profile" ? "My profile" : accountView === "time-off" ? "Time off"
       : activePage ? navLabels[activePage] ?? activePage : adminPage ? "Administrators only" : "Page not found");
   useEffect(() => { document.title = `${viewTitle} | Flawment`; }, [viewTitle]);
+  const leftDocuments = useRef(activePage);
+  useEffect(() => {
+    if (leftDocuments.current === "Documents" && activePage !== "Documents") setTemplateRequest((request) => ({ ...request, id: null }));
+    leftDocuments.current = activePage;
+  }, [activePage]);
   // After moving to another view, the keyboard starts at its heading, not back at the sidebar.
   const viewKey = [view, projectId, taskId].join("|");
   const shownView = useRef(viewKey);
@@ -124,7 +131,7 @@ export default function AppShell({ documents, projects, tasks, task, profile, te
   }
 
   function openTemplate(templateId: string) {
-    setRequestedTemplateId(templateId);
+    setTemplateRequest((request) => ({ id: templateId, number: request.number + 1 }));
     setActivePage("Documents");
     setChatOpen(false);
   }
@@ -176,7 +183,7 @@ export default function AppShell({ documents, projects, tasks, task, profile, te
       <main id="main-content" tabIndex={-1} className="main-content" aria-busy={navigating || undefined} data-navigating={navigating || undefined}>
         {accountView === "profile" ? profile : accountView === "time-off" ? timeOff : activePage === "Team" ? team : activePage === "People" ? people : activePage === "Documents" ? (
           // Remount when Flawiusz asks to open a template, so the page selects it.
-          <RequestedTemplateContext value={requestedTemplateId} key={requestedTemplateId ?? "documents"}>
+          <RequestedTemplateContext value={templateRequest.id} key={templateRequest.number}>
             {documents}
           </RequestedTemplateContext>
         ) : activePage === "Tasks" ? (search.has("task") ? task : tasks) : activePage === "Projects" ? projects : activePage === "Dashboard" ? (
