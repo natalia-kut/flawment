@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useRef } from "react";
 import { ChatLog } from "./chat-log";
 import { Composer } from "./composer";
@@ -26,7 +27,11 @@ export function FullChat({ chat, onClose, onOpenTemplate }: {
     onCancel={(event) => { event.preventDefault(); onClose(); }}>
     <div className="flawiusz-full-body">
       <header className="flawiusz-full-header">
-        <h2 id="flawiusz-full-title">Flawiusz</h2>
+        <Image className="flawiusz-full-avatar" src="/flawiusz.png" alt="" width={44} height={44} />
+        <div className="flawiusz-full-title">
+          <h2 id="flawiusz-full-title">Flawiusz</h2>
+          <p>Your project assistant</p>
+        </div>
         <button type="button" className="secondary-button" onClick={chat.reset} disabled={!chat.messages.length}>New chat</button>
         <button type="button" className="secondary-button" onClick={onClose} autoFocus>Minimize chat</button>
       </header>

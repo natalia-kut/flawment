@@ -3,6 +3,9 @@ import { prisma } from "@/lib/prisma";
 import { canStartProject } from "@/lib/projects/service";
 import { visibleProjects } from "@/lib/rbac";
 import { addDays, daySpan, workspaceToday } from "@/lib/time-off/dates";
+import { taskStatuses } from "@/lib/tasks/service";
+import type { Prisma } from "@/src/generated/prisma/client";
+import type { TaskStatus } from "@/src/generated/prisma/enums";
 import { day, projectPlanSchema, recordId } from "../project-plan-schema";
 import { prepareProjectPlan, ProjectPlanError } from "../project-plan";
 import { defineTool } from "./define";
@@ -27,15 +30,17 @@ function startOfDay(value: string) {
   return new Date(utc.getTime() - hour * 3_600_000);
 }
 
-function previousWeek() {
-  const today = workspaceToday();
-  const monday = addDays(today, -((new Date(today).getUTCDay() + 6) % 7));
-  return { from: addDays(monday, -7), to: addDays(monday, -1) };
+// Monday to Sunday in Warsaw: this week, or the one before it.
+export function calendarWeek(which: "this" | "last", today = workspaceToday()) {
+  const monday = addDays(today, -((new Date(today).getUTCDay() + 6) % 7) - (which === "last" ? 7 : 0));
+  return { from: monday, to: addDays(monday, 6) };
 }
+
+const openStatuses = ["TO_DO", "IN_PROGRESS", "IN_REVIEW"] as const;
 
 export const getProject = defineTool({
   name: "get_project",
-  description: "Gets details and member IDs for a visible project. Use this to resolve assignees by name within a project.",
+  description: "Gets details, stages (with ids and deadlines) and member ids and roles for a visible project. Use this to resolve assignees by name within a project, and for the stage of a task.",
   status: "Opening the project…",
   input: z.object({ project_id: recordId }),
   async run({ project_id }, { actor }) {
@@ -44,6 +49,7 @@ export const getProject = defineTool({
       where: { id: project_id, ...visibleProjects(actor) },
       select: {
         id: true, name: true, description: true, status: true, start_date: true, end_date: true,
+        stages: { select: { id: true, name: true, deadline: true }, orderBy: [{ deadline: { sort: "asc", nulls: "last" } }, { id: "asc" }], take: 50 },
         memberships: {
           where: actor.role === "SUPER_ADMIN" ? {} : { user: { role: "USER" } },
           select: { role: true, user: { select: { id: true, first_name: true, last_name: true } } },
@@ -59,19 +65,22 @@ export const getProject = defineTool({
 
 export const listTasks = defineTool({
   name: "list_tasks",
-  description: "Lists tasks in visible projects. Filter by project, assignee, mine, or title. Use last_week for the previous Monday to Sunday in Warsaw, or supply from/to (inclusive Warsaw dates). Select a date_field for the period: deadline, created_at, updated_at (last edit), or completed_at (recorded completion). Use after_id to page.",
+  description: "Lists tasks in visible projects, newest first, 25 at a time, with the total number that match. Filter by project, assignee, mine, title, statuses, open (not completed or cancelled) or overdue (open with a deadline before today). For a period use this_week or last_week (Monday to Sunday in Warsaw), or from/to (inclusive Warsaw dates), with a date_field: deadline, created_at, updated_at (last edit) or completed_at (recorded completion); the weeks default to deadline. Use after_id to page.",
   status: "Looking up tasks…",
   input: z.object({
     project_id: recordId.optional(), assignee_id: recordId.optional(), mine: z.boolean().optional(),
     title: z.string().trim().min(1).max(100).optional(), after_id: recordId.optional(),
-    from: day.optional(), to: day.optional(), last_week: z.boolean().optional(),
+    from: day.optional(), to: day.optional(), last_week: z.boolean().optional(), this_week: z.boolean().optional(),
     date_field: z.enum(["deadline", "created_at", "updated_at", "completed_at"]).optional(),
+    statuses: z.array(z.enum(taskStatuses as [TaskStatus, ...TaskStatus[]])).min(1).optional(),
+    open: z.boolean().optional(), overdue: z.boolean().optional(),
   }),
-  async run({ project_id, assignee_id, mine, title, after_id, from, to, last_week, date_field }, { actor }) {
+  async run({ project_id, assignee_id, mine, title, after_id, from, to, last_week, this_week, date_field, statuses, open, overdue }, { actor }) {
     if (!actor) return { ok: false, error: "Sign in first." };
-    if (last_week) {
-      if (from || to) return { ok: false, error: "Use either last_week or explicit dates." };
-      ({ from, to } = previousWeek());
+    if (last_week || this_week) {
+      if (from || to || (last_week && this_week)) return { ok: false, error: "Use one of this_week, last_week or explicit dates." };
+      ({ from, to } = calendarWeek(this_week ? "this" : "last"));
+      date_field ??= "deadline";
     }
     if ((from || to || date_field) && (!from || !to || !date_field || from > to)) {
       return { ok: false, error: "Provide an ordered from/to range and date_field." };
@@ -80,17 +89,27 @@ export const listTasks = defineTool({
       [date_field]: { gte: date_field === "deadline" ? new Date(from) : startOfDay(from), lt: date_field === "deadline" ? new Date(addDays(to, 1)) : startOfDay(addDays(to, 1)) },
     } : {};
     const assignee = mine ? actor.id : assignee_id;
-    const tasks = await prisma.task.findMany({
-      where: {
-        project: visibleProjects(actor), project_id, assigned_to: assignee,
-        ...(assignee && actor.role !== "SUPER_ADMIN" ? { assignee: { role: "USER" } } : {}),
-        ...(title ? { title: { contains: title, mode: "insensitive" } } : {}),
-        ...(after_id ? { id: { lt: after_id } } : {}),
-        ...period,
-      },
-      select: taskSelect, orderBy: { id: "desc" }, take: 26,
-    });
+    const today = workspaceToday();
+    const where: Prisma.TaskWhereInput = {
+      project: visibleProjects(actor), project_id, assigned_to: assignee,
+      ...(assignee && actor.role !== "SUPER_ADMIN" ? { assignee: { role: "USER" } } : {}),
+      ...(title ? { title: { contains: title, mode: "insensitive" } } : {}),
+      AND: [
+        period,
+        statuses ? { status: { in: statuses } } : {},
+        open || overdue ? { status: { in: [...openStatuses] } } : {},
+        overdue ? { deadline: { lt: new Date(today) } } : {},
+      ],
+    };
+    const [total, tasks] = await prisma.$transaction([
+      prisma.task.count({ where }),
+      prisma.task.findMany({
+        where: after_id ? { ...where, id: { lt: after_id } } : where,
+        select: taskSelect, orderBy: { id: "desc" }, take: 26,
+      }),
+    ]);
     return { ok: true, value: {
+      total,
       tasks: tasks.slice(0, 25).map((task) => publicTask(task, actor.role === "SUPER_ADMIN")),
       date_range: from && to ? { from, to, date_field } : null,
       next_after_id: tasks.length > 25 ? tasks[24].id : null,
@@ -100,13 +119,17 @@ export const listTasks = defineTool({
 
 export const summarizeWeek = defineTool({
   name: "summarize_week",
-  description: "Summarizes the previous Monday–Sunday in Warsaw, or seven days starting on a supplied Monday. Counts and examples for tasks created, recorded as completed, and due and still open. Filter by visible project, assignee, or mine. Categories can overlap; samples are limited to five per category.",
+  description: "Summarizes a Monday–Sunday week in Warsaw: the previous week by default, this week with this_week, or the seven days starting on a supplied Monday. Counts and examples for tasks created, recorded as completed, and due and still open. Filter by visible project, assignee, or mine. Categories can overlap; samples are limited to five per category.",
   status: "Summarizing the week…",
-  input: z.object({ project_id: recordId.optional(), assignee_id: recordId.optional(), mine: z.boolean().optional(), week_start: day.optional() }),
-  async run({ project_id, assignee_id, mine, week_start }, { actor }) {
+  input: z.object({
+    project_id: recordId.optional(), assignee_id: recordId.optional(), mine: z.boolean().optional(),
+    week_start: day.optional(), this_week: z.boolean().optional(),
+  }),
+  async run({ project_id, assignee_id, mine, week_start, this_week }, { actor }) {
     if (!actor) return { ok: false, error: "Sign in first." };
+    if (week_start && this_week) return { ok: false, error: "Use either this_week or week_start." };
     if (week_start && new Date(week_start).getUTCDay() !== 1) return { ok: false, error: "Choose a Monday as the start of the week." };
-    const from = week_start ?? previousWeek().from;
+    const from = week_start ?? calendarWeek(this_week ? "this" : "last").from;
     const end = addDays(from, 7);
     if (project_id && !await prisma.project.findFirst({ where: { id: project_id, ...visibleProjects(actor) }, select: { id: true } })) {
       return { ok: false, error: "Project unavailable." };
@@ -123,7 +146,7 @@ export const summarizeWeek = defineTool({
       dueStillOpen: {
         ...scope,
         deadline: { gte: new Date(from), lt: new Date(end) },
-        status: { notIn: ["COMPLETED", "CANCELLED"] as ("COMPLETED" | "CANCELLED")[] },
+        status: { in: [...openStatuses] },
       },
     };
     const queries = (where: (typeof categories)[keyof typeof categories]) => [
@@ -149,17 +172,79 @@ export const summarizeWeek = defineTool({
 
 export const getTask = defineTool({
   name: "get_task",
-  description: "Gets a task by ID, including its full description, project, stage, deadline, status, and assignee.",
+  description: "Gets a task by ID, including its full description, project, stage, deadline, status, assignee, who added it, and its latest 20 comments (oldest first, with ids for replies).",
   status: "Opening task details…",
   input: z.object({ task_id: recordId }),
   async run({ task_id }, { actor }) {
     if (!actor) return { ok: false, error: "Sign in first." };
     const task = await prisma.task.findFirst({
       where: { id: task_id, project: visibleProjects(actor) },
-      select: { ...taskSelect, description: true },
+      select: {
+        ...taskSelect, description: true,
+        creator: { select: { first_name: true, last_name: true } },
+        comments: {
+          where: { deleted_at: null }, orderBy: [{ created_at: "desc" }, { id: "desc" }], take: 21,
+          select: { id: true, parent_id: true, body: true, created_at: true, author: { select: { first_name: true, last_name: true } } },
+        },
+      },
     });
     if (!task) return { ok: false, error: "Task unavailable." };
-    return { ok: true, value: publicTask(task, actor.role === "SUPER_ADMIN") };
+    const { creator, comments, ...details } = task;
+    return { ok: true, value: {
+      ...publicTask(details, actor.role === "SUPER_ADMIN"),
+      added_by: `${creator.first_name} ${creator.last_name}`,
+      comments: comments.slice(0, 20).reverse().map(({ author, ...comment }) => ({
+        ...comment, author: author ? `${author.first_name} ${author.last_name}` : "Former user",
+      })),
+      more_comments: comments.length > 20,
+    } };
+  },
+});
+
+export const countTasks = defineTool({
+  name: "count_tasks",
+  description: "Counts tasks in visible projects by status, with the number of overdue ones, grouped by assignee or project. Use it for workload and progress questions (who has the most open work, how far along a project is). Filter by project, assignee or mine.",
+  status: "Counting tasks…",
+  input: z.object({
+    group_by: z.enum(["assignee", "project"]),
+    project_id: recordId.optional(), assignee_id: recordId.optional(), mine: z.boolean().optional(),
+  }),
+  async run({ group_by, project_id, assignee_id, mine }, { actor }) {
+    if (!actor) return { ok: false, error: "Sign in first." };
+    const assignee = mine ? actor.id : assignee_id;
+    const where: Prisma.TaskWhereInput = {
+      project: visibleProjects(actor), project_id, assigned_to: assignee,
+      ...(assignee && actor.role !== "SUPER_ADMIN" ? { assignee: { role: "USER" } } : {}),
+    };
+    const key = group_by === "assignee" ? "assigned_to" : "project_id";
+    const overdueWhere = { ...where, status: { in: [...openStatuses] }, deadline: { lt: new Date(workspaceToday()) } };
+    const [byStatus, overdue] = await prisma.$transaction([
+      prisma.task.groupBy({ by: [key, "status"], where, _count: { _all: true }, orderBy: [{ [key]: "asc" }, { status: "asc" }] }),
+      prisma.task.groupBy({ by: [key], where: overdueWhere, _count: { _all: true }, orderBy: { [key]: "asc" } }),
+    ]);
+    const ids = [...new Set(byStatus.map((row) => row[key]).filter((id): id is number => id !== null))];
+    const names = new Map<number, string>(group_by === "assignee"
+      ? (await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, first_name: true, last_name: true, role: true } }))
+        .filter((user) => user.role !== "SUPER_ADMIN" || actor.role === "SUPER_ADMIN")
+        .map((user) => [user.id, `${user.first_name} ${user.last_name}`])
+      : (await prisma.project.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } })).map((project) => [project.id, project.name]));
+    const groups = new Map<string, { id: number | null; name: string; by_status: Record<string, number>; total: number; open: number; overdue: number }>();
+    const group = (id: number | null) => {
+      const name = id === null ? "Unassigned" : names.get(id) ?? "Unassigned";
+      const label = id !== null && names.has(id) ? String(id) : "none";
+      let found = groups.get(label);
+      if (!found) groups.set(label, found = { id: label === "none" ? null : id, name, by_status: {}, total: 0, open: 0, overdue: 0 });
+      return found;
+    };
+    for (const row of byStatus) {
+      const entry = group(row[key]);
+      const count = (row._count as { _all: number })._all;
+      entry.by_status[row.status] = (entry.by_status[row.status] ?? 0) + count;
+      entry.total += count;
+      if ((openStatuses as readonly string[]).includes(row.status)) entry.open += count;
+    }
+    for (const row of overdue) group(row[key]).overdue += (row._count as { _all: number })._all;
+    return { ok: true, value: { group_by, groups: [...groups.values()].sort((a, b) => b.open - a.open || b.total - a.total), today: workspaceToday() } };
   },
 });
 

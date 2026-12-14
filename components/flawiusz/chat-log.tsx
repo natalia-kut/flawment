@@ -5,6 +5,8 @@ import TemplatePreviewDialog from "@/components/documents/template-preview-dialo
 import { DocumentProposalCard, proposalTemplate } from "./document-proposal-card";
 import { Markdown } from "./markdown";
 import { ProjectPlanCard } from "./project-plan-card";
+import { EmailDraftCard } from "./email-draft-card";
+import { ChoiceCard } from "./choice-card";
 import type { FlawiuszChat } from "./use-flawiusz-chat";
 import "./flawiusz.css";
 
@@ -57,6 +59,11 @@ export function ChatLog({
                   <li key={index}><code>{name}</code> <span>{ok ? "Completed" : "Failed"}</span></li>
                 ))}</ol>
               </details>}
+              {message.choice && (
+                <ChoiceCard choice={message.choice} onAnswer={(answer) => void chat.send(answer)}
+                  // Only the latest question can be answered.
+                  disabled={chat.busy || message.id !== chat.messages.at(-1)?.id} />
+              )}
               {message.projectChoices.length > 0 && (
                 <div className="flawiusz-choices">
                   {[...message.projectChoices, { id: null, name: "All my projects" }].map((choice) => (
@@ -86,6 +93,9 @@ export function ChatLog({
                 <ProjectPlanCard key={index} draft={draft} onOpen={onOpenProject}
                   onEdit={(edit) => chat.editProjectPlan(message.id, index, edit)}
                   onCreate={() => void chat.createProject(message.id, index)} />
+              ))}
+              {message.emailDrafts?.map((draft, index) => (
+                <EmailDraftCard key={index} draft={draft} onSend={() => void chat.sendEmail(message.id, index)} />
               ))}
               {message.templates.map((template) => (
                 <div className="flawiusz-template" key={template.id}>

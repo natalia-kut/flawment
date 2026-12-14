@@ -52,7 +52,8 @@ test("an MCP client reads what the token's owner may see, and nothing else", asy
     assert.equal(listed.status, 200);
     const tools = listed.body.result.tools as { name: string; annotations: { readOnlyHint: boolean } }[];
     assert.deepEqual(tools.map((tool) => tool.name), [
-      "get_current_date", "list_projects", "get_project", "list_tasks", "get_task", "summarize_week", "get_template_format", "list_templates", "render_document",
+      "get_current_date", "get_current_user", "list_projects", "get_project", "list_tasks", "get_task", "count_tasks",
+      "summarize_week", "find_people", "list_absences", "list_notifications", "get_template_format", "list_templates", "render_document",
     ]);
     assert.ok(tools.every((tool) => tool.annotations.readOnlyHint));
 
@@ -126,7 +127,8 @@ test("a token that allows changes adds tasks, moves them, comments and saves tem
 
     // Changing includes reading; a read-only token sees no write tool and cannot call one.
     const tools = (await rpc(ownerToken, "tools/list")).body.result.tools as { name: string; annotations: { readOnlyHint: boolean; destructiveHint: boolean } }[];
-    assert.ok(["create_task", "update_task_status", "add_comment", "save_template", "list_tasks"].every((name) => tools.some((tool) => tool.name === name)));
+    assert.ok(["create_task", "update_task", "update_task_status", "add_comment", "save_template", "list_tasks"].every((name) => tools.some((tool) => tool.name === name)));
+    assert.equal(tools.some((tool) => tool.name === "draft_email"), false);
     assert.equal(tools.find((tool) => tool.name === "create_task")!.annotations.readOnlyHint, false);
     const annotations = (name: string) => tools.find((tool) => tool.name === name)!.annotations;
     assert.equal(annotations("create_task").destructiveHint, false);
