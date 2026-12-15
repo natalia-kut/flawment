@@ -2,6 +2,7 @@ import "dotenv/config";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { createServer, type AddressInfo } from "node:net";
 import { prisma } from "../../lib/prisma";
 import { workspaceToday } from "../../lib/time-off/dates";
 import { createApiToken } from "../../lib/auth/api-tokens";
@@ -11,6 +12,40 @@ function tokenFor(userId: number, scope: string) {
   const data = new FormData();
   data.set("name", "MCP test"); data.set("scopes", scope); data.set("days", "30");
   return createApiToken(userId, data).then(({ token }) => token);
+}
+
+/** Just enough of an SMTP server to see what would be sent. */
+async function fakeSmtp() {
+  const messages: string[] = [];
+  const server = createServer((socket) => {
+    let data = false;
+    let text = "";
+    const say = (line: string) => socket.write(line + "\r\n");
+    say("220 test");
+    socket.on("error", () => {});
+    socket.on("data", (chunk) => {
+      text += chunk.toString();
+      for (;;) {
+        const end = text.indexOf(data ? "\r\n.\r\n" : "\r\n");
+        if (end < 0) return;
+        const part = text.slice(0, end);
+        text = text.slice(end + (data ? 5 : 2));
+        if (data) {
+          messages.push(part);
+          data = false;
+          say("250 ok");
+        } else if (part === "DATA") {
+          data = true;
+          say("354 go");
+        } else if (part === "QUIT") {
+          say("221 bye");
+          socket.end();
+        } else say("250 ok");
+      }
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  return { messages, url: `smtp://127.0.0.1:${(server.address() as AddressInfo).port}`, close: () => server.close() };
 }
 
 let nextId = 1;
@@ -136,7 +171,9 @@ test("a token that allows changes adds tasks, moves them, comments and saves tem
     const tools = (await rpc(ownerToken, "tools/list")).body.result.tools as { name: string; annotations: { readOnlyHint: boolean; destructiveHint: boolean } }[];
     assert.ok(["create_task", "update_task", "update_task_status", "add_comment", "save_template", "list_tasks"].every((name) => tools.some((tool) => tool.name === name)));
     assert.ok(["create_stage", "update_stage", "update_project", "add_project_member", "add_time_off", "remove_time_off"].every((name) => tools.some((tool) => tool.name === name)));
+    // The chat's cards are not here; the tools that act at once are marked as such.
     assert.equal(tools.some((tool) => ["draft_email", "delete_tasks"].includes(tool.name)), false);
+    assert.ok(tools.filter((tool) => ["send_email", "delete_task"].includes(tool.name)).every((tool) => tool.annotations.destructiveHint));
     assert.equal(tools.find((tool) => tool.name === "create_task")!.annotations.readOnlyHint, false);
     const annotations = (name: string) => tools.find((tool) => tool.name === name)!.annotations;
     assert.equal(annotations("create_task").destructiveHint, false);
@@ -175,6 +212,36 @@ test("a token that allows changes adds tasks, moves them, comments and saves tem
     assert.match((await call(ownerToken, "remove_time_off", { absence_id: absence.value.id })).error!, /no longer exists/);
     assert.ok((await call(helperToken, "remove_time_off", { absence_id: absence.value.id })).value.removed);
     assert.ok((await call(readOnly, "add_time_off", { type: "VACATION", from: day })).error);
+
+    // Deleting names the task, so what the user approved is what goes; contributors delete only their own.
+    const spare = (await call(ownerToken, "create_task", { project_id: project.id, title: "Spare" })).value.id;
+    assert.match((await call(ownerToken, "delete_task", { task_id: spare, title: "Something else" })).error!, /different title/);
+    assert.match((await call(helperToken, "delete_task", { task_id: spare, title: "Spare" })).error!, /only delete tasks they added/);
+    assert.equal(await prisma.task.count({ where: { id: spare } }), 1);
+    assert.ok((await call(ownerToken, "delete_task", { task_id: spare, title: "Spare" })).value.deleted);
+    assert.equal(await prisma.task.count({ where: { id: spare } }), 0);
+    assert.ok((await call(readOnly, "delete_task", { task_id: taskId, title: "Write the release notes" })).error);
+
+    // Email goes at once, only to people the sender works with, under their right names.
+    const smtp = await fakeSmtp();
+    const before = process.env.SMTP_URL;
+    process.env.SMTP_URL = smtp.url;
+    try {
+      const stranger = await person("Iga");
+      const email = (recipients: object[]) => ({ recipients, subject: "Release", body: "Is it ready?" });
+      assert.match((await call(ownerToken, "send_email", email([{ id: helper.id, name: "Ula Mcp" }]))).error!, /Nothing was sent/);
+      assert.match((await call(ownerToken, "send_email", email([{ id: stranger.id, name: "Iga Mcp" }]))).error!, /people you work with/);
+      assert.ok((await call(readOnly, "send_email", email([{ id: helper.id, name: "Wit Mcp" }]))).error);
+      assert.equal(smtp.messages.length, 0);
+      assert.deepEqual((await call(ownerToken, "send_email", email([{ id: helper.id, name: "Wit Mcp" }]))).value, { sent: 1, not_reached: [] });
+      assert.equal(smtp.messages.length, 1);
+      assert.ok(smtp.messages[0].includes(`To: ${helper.email}`));
+      assert.ok(smtp.messages[0].includes(`Reply-To: ${owner.email}`));
+    } finally {
+      smtp.close();
+      if (before === undefined) delete process.env.SMTP_URL;
+      else process.env.SMTP_URL = before;
+    }
 
     // A template, saved for the project.
     const saved = await call(ownerToken, "save_template", {
