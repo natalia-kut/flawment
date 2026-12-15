@@ -123,15 +123,20 @@ midnight UTC.
 ### What Flawiusz can do
 
 - **Answer questions** about your projects (status, stages, members), tasks (open, overdue,
-  this or last week, with comments), who is away, workload per person or project, and
+  this or last week), recent comments across a project, who is away, workload per person or project, and
   what is new in your notifications. It knows who is asking, so "my tasks" needs no name.
 - **Change tasks** when asked: add them, edit their title, description, priority,
   deadline, assignee or stage, move them on the board and comment, with your permissions.
+  Deleting takes a click on **Delete** on the card it shows.
+- **Run a project** you manage: add and change stages, edit the project's details and
+  status, and bring people in.
+- **Record your time off**, or cancel it.
+- **Link** the tasks and projects it mentions, so you can open them from the chat.
 - **Ask with buttons:** when there are a few clear options, it shows them to click.
 - **Plan a new project** with tasks and suggested people, shown as a draft to edit and
   approve.
 - **Draft an email** to people you work with (on a shared project or in your team). The
-  draft appears on a card; only its **Send** button sends it, one message per person, with
+  draft appears on a card where you can edit it; only its **Send** button sends it, one message per person, with
   replies going to you. This needs `SMTP_URL` (Mailpit locally).
 - **Create document templates**, previewed before you save them.
 
@@ -170,7 +175,7 @@ recommendation or weekly summary.
 Flawiusz is scoped to Flawment and project work. Its tools use the signed-in
 person's permissions. Others' time off shows only as dates: the type is visible only to
 the person and their team lead. Project creation requires approval on the draft card,
-and an email is sent only from its card.
+and tasks are deleted and emails sent only from their cards.
 Staffing suggestions are based on recorded data and cannot guarantee someone
 has capacity. Weekly summaries use recorded completion dates and the task's
 current state, so they omit reopened tasks and older completions without a

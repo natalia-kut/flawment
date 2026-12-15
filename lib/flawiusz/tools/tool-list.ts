@@ -9,6 +9,10 @@ import { findPeople, getCurrentUser, listAbsences } from "./people";
 import { listNotifications } from "./notifications";
 import { draftEmail } from "./email";
 import { askUser } from "./ask";
+import { listComments } from "./comments";
+import { deleteTasks } from "./delete-tasks";
+import { addProjectMember, createStage, updateProject, updateStage } from "./project-writes";
+import { addTimeOff, removeTimeOff } from "./time-off";
 
 export type { FlawiuszTool, ToolContext, ToolResult } from "./define";
 export type { TemplateProposal } from "./documents";
@@ -23,6 +27,7 @@ export const flawiuszTools: FlawiuszTool[] = [
   getProject,
   listTasks,
   getTask,
+  listComments,
   countTasks,
   summarizeWeek,
   findPeople,
@@ -32,6 +37,13 @@ export const flawiuszTools: FlawiuszTool[] = [
   updateTask,
   updateTaskStatus,
   addCommentTool,
+  deleteTasks,
+  createStage,
+  updateStage,
+  updateProject,
+  addProjectMember,
+  addTimeOff,
+  removeTimeOff,
   draftEmail,
   findPlanningCandidates,
   proposeProjectPlan,

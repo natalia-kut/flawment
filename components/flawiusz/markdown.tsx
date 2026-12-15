@@ -2,18 +2,25 @@ import type { ReactNode } from "react";
 import { humanize } from "./labels";
 
 // Bold, italics (* or _ around whole words), inline code and links. Only http(s) links
-// become links; anything else stays text, so a reply cannot run script or load images.
-const inlinePattern = /(\*\*[^*]+\*\*|\*[^*\s][^*]*\*|(?<![\w])_[^_\s][^_]*?_(?![\w])|`[^`]+`|!?\[[^\]]+\]\(https?:\/\/[^\s)]+\))/g;
+// and the app's own task and project pages become links; anything else stays text, so a
+// reply cannot run script or load images. A title may hold brackets: "[Demo] Portal".
+const inlinePattern = /(\*\*[^*]+\*\*|\*[^*\s][^*]*\*|(?<![\w])_[^_\s][^_]*?_(?![\w])|`[^`]+`|\[(?:(?:[^[\]]|\[[^\]]*\])+|[^[\]]+\][^[\]]*)\]\(\/\?(?:task|project)=\d+\)|!?\[[^\]]+\]\(https?:\/\/[^\s)]+\))/g;
 
-export function inline(text: string) {
+export function inline(text: string): ReactNode[] {
   return humanize(text).split(inlinePattern).map((part, index) => {
     if (part.length > 4 && part.startsWith("**") && part.endsWith("**")) {
-      return <strong key={index}>{part.slice(2, -2)}</strong>;
+      return <strong key={index}>{inline(part.slice(2, -2))}</strong>;
     }
     if (part.length > 2 && ((part.startsWith("*") && part.endsWith("*")) || (part.startsWith("_") && part.endsWith("_")))) {
       return <em key={index}>{part.slice(1, -1)}</em>;
     }
     if (part.length > 2 && part.startsWith("`") && part.endsWith("`")) return <code key={index}>{part.slice(1, -1)}</code>;
+    const page = /^\[(.+)\]\((\/\?(?:task|project)=\d+)\)$/.exec(part);
+    if (page) {
+      // In a new tab, so the chat stays where it is. Models drop a bracket from "[[TEST] Title](…)": give the title its own back.
+      const title = /^[^[]*\]/.test(page[1]) ? `[${page[1]}` : page[1];
+      return <a key={index} href={page[2]} target="_blank" rel="noopener" title="Opens in a new tab">{title}</a>;
+    }
     // An image is shown as a link to it: nothing loads from a reply by itself.
     const link = /^!?\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/.exec(part);
     if (link) {

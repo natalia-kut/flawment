@@ -6,6 +6,8 @@ import { saveTemplate } from "@/lib/documents/actions";
 import { templateGoneMessage } from "@/lib/documents/template-schema";
 import { applyProjectPlan } from "@/lib/flawiusz/project-plan-action";
 import type { EmailDraft } from "@/lib/flawiusz/email";
+import type { TaskDeletion } from "@/lib/flawiusz/task-deletion";
+import { deleteChatTasks } from "@/lib/flawiusz/task-deletion-action";
 import { sendChatEmail } from "@/lib/flawiusz/email-action";
 import type { ProjectPlanProposal } from "@/lib/flawiusz/project-plan-schema";
 import type { AgentEvent } from "@/lib/flawiusz/agent";
@@ -24,6 +26,9 @@ export type ChatProjectPlan = ProjectPlanProposal & { savedId?: number; saving?:
 // sent: how many people it reached; failed: who it did not, and can be tried again.
 export type ChatEmailDraft = EmailDraft & { sending?: boolean; sent?: number; failed?: number[]; error?: string };
 
+// deleted: the ids already gone; the rest can be tried again.
+export type ChatTaskDeletion = TaskDeletion & { deleting?: boolean; deleted?: number[]; error?: string };
+
 type Message = {
   id: number;
   role: "user" | "assistant";
@@ -32,6 +37,9 @@ type Message = {
   proposals: ChatProposal[];
   projectPlans?: ChatProjectPlan[];
   emailDrafts?: ChatEmailDraft[];
+  taskDeletions?: ChatTaskDeletion[];
+  // What the tools did, with ids: for the model, not shown.
+  notes?: string[];
   // A question asked with answers to click.
   choice?: ChoiceQuestion;
   toolActivity?: { name: string; ok: boolean }[];
@@ -65,6 +73,10 @@ function historyContent(message: Message) {
     if (draft.savedId) notes.push(`\n[Created project "${draft.plan.name}" (${draft.savedId})]`);
     else notes.push(`\n[Draft project plan for review: ${JSON.stringify(draft.plan)}]`);
   }
+  for (const note of message.notes ?? []) notes.push(`\n[${note}]`);
+  for (const { tasks, deleted = [] } of message.taskDeletions ?? []) {
+    notes.push(`\n[Delete card: ${tasks.map((task) => `"${task.title}" (task_id ${task.id}) ${deleted.includes(task.id) ? "deleted" : "not deleted"}`).join("; ")}]`);
+  }
   if (message.choice) notes.push(`
 [Asked "${message.choice.question}" with answers: ${message.choice.options.join("; ")}]`);
   for (const draft of message.emailDrafts ?? []) {
@@ -92,6 +104,7 @@ function readConversation(key: string): Message[] {
       proposals: message.proposals.map((proposal) => ({ ...proposal, saving: false })),
       projectPlans: message.projectPlans?.map((plan) => ({ ...plan, saving: false })),
       emailDrafts: message.emailDrafts?.map((draft) => ({ ...draft, sending: false })),
+      taskDeletions: message.taskDeletions?.map((deletion) => ({ ...deletion, deleting: false })),
       ...(saved.answering && index === saved.messages.length - 1 && message.role === "assistant" && !message.error
         ? { content: message.content || stoppedText }
         : {}),
@@ -185,6 +198,8 @@ export function useFlawiuszChat(userId: number) {
       message.proposals.length > 0 ||
       Boolean(message.projectPlans?.length) ||
       Boolean(message.emailDrafts?.length) ||
+      Boolean(message.taskDeletions?.length) ||
+      Boolean(message.notes?.length) ||
       Boolean(message.choice) ||
       message.projectChoices.length > 0 ||
       (message.content && message.content !== stoppedText && !message.error);
@@ -231,6 +246,12 @@ export function useFlawiuszChat(userId: number) {
           break;
         case "email-draft":
           update((message) => ({ ...message, emailDrafts: [...(message.emailDrafts ?? []), event.draft] }));
+          break;
+        case "task-deletion":
+          update((message) => ({ ...message, taskDeletions: [...(message.taskDeletions ?? []), event.deletion] }));
+          break;
+        case "note":
+          update((message) => ({ ...message, notes: [...(message.notes ?? []), event.text] }));
           break;
         case "error":
           update((message) => ({ ...message, error: event.message }));
@@ -341,6 +362,42 @@ export function useFlawiuszChat(userId: number) {
     } : message));
   }
 
+  // Edited in place on the card; once it went to someone, the rest get the same text.
+  function editEmail(messageId: number, index: number, edit: Partial<Pick<EmailDraft, "subject" | "body">>) {
+    if (pendingPlans.current.has(`email:${messageId}:${index}`)) return;
+    setMessages((current) => current.map((message) => message.id === messageId ? {
+      ...message,
+      emailDrafts: message.emailDrafts?.map((draft, position) => position === index && !draft.sent ? { ...draft, ...edit } : draft),
+    } : message));
+  }
+
+  // Only here do tasks go: when the user clicks Delete on the card.
+  async function deleteTasks(messageId: number, index: number) {
+    const card = messages.find((message) => message.id === messageId)?.taskDeletions?.[index];
+    const key = `delete:${messageId}:${index}`;
+    const left = card?.tasks.filter((task) => !card.deleted?.includes(task.id)) ?? [];
+    if (left.length === 0 || pendingPlans.current.has(key)) return;
+    pendingPlans.current.add(key);
+    const change = (patch: (card: ChatTaskDeletion) => Partial<ChatTaskDeletion>) => setMessages((current) => current.map((message) =>
+      message.id === messageId ? {
+        ...message,
+        taskDeletions: message.taskDeletions?.map((item, position) => position === index ? { ...item, ...patch(item) } : item),
+      } : message,
+    ));
+    change(() => ({ deleting: true, error: undefined }));
+    try {
+      const result = await deleteChatTasks(left.map((task) => ({ id: task.id, project_id: task.project.id })));
+      if (result.ok) {
+        change((item) => ({ deleting: false, deleted: [...(item.deleted ?? []), ...result.deleted], error: result.error }));
+        router.refresh();
+      } else change(() => ({ deleting: false, error: result.error }));
+    } catch {
+      change(() => ({ deleting: false, error: "The tasks could not be deleted. Try again." }));
+    } finally {
+      pendingPlans.current.delete(key);
+    }
+  }
+
   // Only here does an email leave: when the user clicks Send on the draft.
   async function sendEmail(messageId: number, index: number) {
     const draft = messages.find((message) => message.id === messageId)?.emailDrafts?.[index];
@@ -379,7 +436,7 @@ export function useFlawiuszChat(userId: number) {
   const last = messages.at(-1);
   const canRetry = !busy && last !== undefined && last.role === "assistant" && failed(last);
 
-  return { messages, status, busy, canRetry, send, retry, saveProposal, createProject, editProjectPlan, sendEmail, stop, reset };
+  return { messages, status, busy, canRetry, send, retry, saveProposal, createProject, editProjectPlan, editEmail, sendEmail, deleteTasks, stop, reset };
 }
 
 export type FlawiuszChat = ReturnType<typeof useFlawiuszChat>;

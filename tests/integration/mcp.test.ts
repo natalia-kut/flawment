@@ -52,7 +52,7 @@ test("an MCP client reads what the token's owner may see, and nothing else", asy
     assert.equal(listed.status, 200);
     const tools = listed.body.result.tools as { name: string; annotations: { readOnlyHint: boolean } }[];
     assert.deepEqual(tools.map((tool) => tool.name), [
-      "get_current_date", "get_current_user", "list_projects", "get_project", "list_tasks", "get_task", "count_tasks",
+      "get_current_date", "get_current_user", "list_projects", "get_project", "list_tasks", "get_task", "list_comments", "count_tasks",
       "summarize_week", "find_people", "list_absences", "list_notifications", "find_planning_candidates",
       "get_template_format", "list_templates", "render_document",
     ]);

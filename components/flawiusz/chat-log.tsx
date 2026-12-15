@@ -6,6 +6,7 @@ import { DocumentProposalCard, proposalTemplate } from "./document-proposal-card
 import { Markdown } from "./markdown";
 import { ProjectPlanCard } from "./project-plan-card";
 import { EmailDraftCard } from "./email-draft-card";
+import { TaskDeletionCard } from "./task-deletion-card";
 import { ChoiceCard } from "./choice-card";
 import type { FlawiuszChat } from "./use-flawiusz-chat";
 import "./flawiusz.css";
@@ -95,7 +96,12 @@ export function ChatLog({
                   onCreate={() => void chat.createProject(message.id, index)} />
               ))}
               {message.emailDrafts?.map((draft, index) => (
-                <EmailDraftCard key={index} draft={draft} onSend={() => void chat.sendEmail(message.id, index)} />
+                <EmailDraftCard key={index} draft={draft}
+                  onEdit={(edit) => chat.editEmail(message.id, index, edit)}
+                  onSend={() => void chat.sendEmail(message.id, index)} />
+              ))}
+              {message.taskDeletions?.map((deletion, index) => (
+                <TaskDeletionCard key={index} deletion={deletion} onDelete={() => void chat.deleteTasks(message.id, index)} />
               ))}
               {message.templates.map((template) => (
                 <div className="flawiusz-template" key={template.id}>

@@ -10,7 +10,7 @@ import { flawiuszTools, runDefinedTool } from "@/lib/flawiusz/tools/tool-list";
  * named here or in the write list below, never by being added to Flawiusz.
  */
 export const mcpToolNames = [
-  "get_current_date", "get_current_user", "list_projects", "get_project", "list_tasks", "get_task", "count_tasks",
+  "get_current_date", "get_current_user", "list_projects", "get_project", "list_tasks", "get_task", "list_comments", "count_tasks",
   "summarize_week", "find_people", "list_absences", "list_notifications", "find_planning_candidates",
   "get_template_format", "list_templates", "render_document",
 ] as const;

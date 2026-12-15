@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { canStartProject } from "@/lib/projects/service";
-import { visibleProjects } from "@/lib/rbac";
+import { can, visibleProjects } from "@/lib/rbac";
 import { addDays, daySpan, workspaceToday } from "@/lib/time-off/dates";
 import { taskStatuses } from "@/lib/tasks/service";
 import type { Prisma } from "@/src/generated/prisma/client";
@@ -40,7 +40,7 @@ const openStatuses = ["TO_DO", "IN_PROGRESS", "IN_REVIEW"] as const;
 
 export const getProject = defineTool({
   name: "get_project",
-  description: "Gets details, stages (with ids and deadlines) and member ids and roles for a visible project. Use this to resolve assignees by name within a project, and for the stage of a task.",
+  description: "Gets details, stages (with ids and deadlines) and member ids and roles for a visible project, and whether the user manages it (can_manage). Only members can be assigned its tasks. Use this to resolve assignees by name within a project, and for the stage of a task.",
   status: "Opening the project…",
   input: z.object({ project_id: recordId }),
   async run({ project_id }, { actor }) {
@@ -59,7 +59,8 @@ export const getProject = defineTool({
     });
     if (!project) return { ok: false, error: "Project unavailable." };
     const { memberships, ...details } = project;
-    return { ok: true, value: { ...details, members: memberships.slice(0, 100), moreMembers: memberships.length > 100 } };
+    const mine = await prisma.projectMembership.findFirst({ where: { project_id, user_id: actor.id }, select: { role: true } });
+    return { ok: true, value: { ...details, can_manage: can(mine?.role ?? null, "tasks:manage", actor.role), members: memberships.slice(0, 100), moreMembers: memberships.length > 100 } };
   },
 });
 

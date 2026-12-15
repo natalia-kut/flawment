@@ -4,28 +4,17 @@ import { visibleProjects } from "@/lib/rbac";
 import { addComment } from "@/lib/tasks/comments";
 import { changeTaskStatus, createTask, patchTask, TaskError, taskStatuses } from "@/lib/tasks/service";
 import { taskPriorities } from "@/lib/documents/types";
-import { defineTool, type ToolResult } from "./define";
-import { day, recordId } from "./inputs";
+import { defineTool } from "./define";
+import { day, recordId, weekday } from "./inputs";
+import { form, refusable } from "./service-call";
 
 /**
  * Chat and MCP share the app's task services, permissions, and notifications.
  */
 
-function form(values: Record<string, string | number | undefined>) {
-  const data = new FormData();
-  for (const [key, value] of Object.entries(values)) if (value !== undefined) data.set(key, String(value));
-  return data;
-}
-
-// A refusal from the service is meant for the person; anything else stays generic.
-async function service<T>(call: () => Promise<T>): Promise<ToolResult<T>> {
-  try {
-    return { ok: true, value: await call() };
-  } catch (error) {
-    if (error instanceof TaskError) return { ok: false, error: error.message };
-    throw error;
-  }
-}
+const service = <T>(call: () => Promise<T>) => refusable(TaskError, call);
+// The weekday lets the model notice a date it got wrong.
+const savedDay = (value: string | null | undefined) => value ? { deadline: value, deadline_weekday: weekday(value) } : {};
 
 export const createTaskTool = defineTool({
   name: "create_task",
@@ -43,10 +32,12 @@ export const createTaskTool = defineTool({
   }),
   async run({ project_id, title, description, priority, deadline, assignee_id, stage_id }, { actor }) {
     if (!actor) return { ok: false, error: "Sign in first." };
-    return service(() => createTask(actor, form({
+    const result = await service(() => createTask(actor, form({
       project_id, title, description, priority, deadline, assigned_to: assignee_id, stage_id,
     })));
+    return result.ok ? { ok: true, value: { id: result.value.id, title, project_id, ...savedDay(deadline) } } : result;
   },
+  note: ({ id, title, project_id }) => `Added task "${title}" = task_id ${id} in project_id ${project_id}`,
 });
 
 export const updateTask = defineTool({
@@ -72,8 +63,9 @@ export const updateTask = defineTool({
       project_id: task.project_id, task_id, title, description, priority,
       deadline: blank(deadline), assigned_to: blank(assignee_id), stage_id: blank(stage_id),
     })));
-    return result.ok ? { ok: true, value: { id: task_id, updated: true } } : result;
+    return result.ok ? { ok: true, value: { id: task_id, updated: true, ...savedDay(deadline) } } : result;
   },
+  note: ({ id }) => `Changed task_id ${id}`,
 });
 
 export const updateTaskStatus = defineTool({

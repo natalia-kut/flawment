@@ -19,6 +19,6 @@ export const askUser = defineTool({
   },
   show(choice: ChoiceQuestion, emit) {
     emit({ type: "choices", choice });
-    return { question: choice.question };
+    return { endTurn: true };
   },
 });

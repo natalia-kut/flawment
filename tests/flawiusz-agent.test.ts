@@ -125,6 +125,18 @@ test("does not add an error after a written answer", async () => {
   assert.ok(!events.some((event) => event.type === "error"));
 });
 
+test("a question with answers to click ends the turn without repeating it as text", async () => {
+  stubModel(() => [{ tool_calls: [{ index: 0, id: "ask", function: {
+    name: "ask_user", arguments: JSON.stringify({ question: "Who?", options: ["Ola", "Adam"] }),
+  } }] }]);
+
+  const events = await run();
+
+  assert.equal(requests.length, 1);
+  assert.ok(events.some((event) => event.type === "choices"));
+  assert.ok(!events.some((event) => event.type === "text" || event.type === "error"));
+});
+
 test("stops when the model keeps repeating the same tool call", async () => {
   stubModel(() => [{ tool_calls: [dateCall()] }]);
 
