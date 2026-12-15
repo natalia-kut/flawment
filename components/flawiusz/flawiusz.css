@@ -770,6 +770,15 @@
   field-sizing: content;
 }
 
+.flawiusz-field { display: flex; position: relative; flex: 1; min-width: 0; }
+.flawiusz-field.suggesting textarea { padding-right: 58px; overflow: hidden; }
+.flawiusz-field.suggesting textarea::placeholder { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.flawiusz-suggestion-key {
+  position: absolute; top: 50%; right: 10px; padding: 3px 8px; border: 1px solid var(--border-strong); border-radius: 6px;
+  background: var(--card); color: var(--muted); font-size: 12px; font-weight: 600; line-height: 1.4; cursor: pointer; transform: translateY(-50%);
+}
+.flawiusz-suggestion-key:hover { border-color: var(--accent); color: var(--accent); }
+
 .flawiusz-composer textarea:focus {
   border-color: var(--accent);
   outline: 3px solid rgb(31 111 107 / 18%);

@@ -125,6 +125,24 @@ test("does not add an error after a written answer", async () => {
   assert.ok(!events.some((event) => event.type === "error"));
 });
 
+test("the suggested next message is kept out of the text, however it is cut into chunks", async () => {
+  stubModel(() => ["Two tasks ", "are late.\n\n<", "ne", "xt>Write to ", "Julia</ne", "xt>"].map((content) => ({ content })));
+
+  const events = await run();
+
+  assert.equal(events.flatMap((event) => event.type === "text" ? [event.text] : []).join(""), "Two tasks are late.");
+  assert.deepEqual(events.at(-1), { type: "suggestion", text: "Write to Julia" });
+});
+
+test("text that only looks like a suggestion stays", async () => {
+  stubModel(() => [{ content: "1 <" }, { content: " 2 and <new" }, { content: "> <n" }]);
+
+  const events = await run();
+
+  assert.equal(events.flatMap((event) => event.type === "text" ? [event.text] : []).join(""), "1 < 2 and <new> <n");
+  assert.ok(!events.some((event) => event.type === "suggestion"));
+});
+
 test("a question with answers to click ends the turn without repeating it as text", async () => {
   stubModel(() => [{ tool_calls: [{ index: 0, id: "ask", function: {
     name: "ask_user", arguments: JSON.stringify({ question: "Who?", options: ["Ola", "Adam"] }),

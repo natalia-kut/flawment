@@ -132,6 +132,8 @@ midnight UTC.
   status, and bring people in.
 - **Record your time off**, or cancel it.
 - **Link** the tasks and projects it mentions, so you can open them from the chat.
+- **Suggest your next message:** it shows in the empty message box; **Tab** or **→** puts it
+  in, ready to send. It comes with the answer, so it uses no extra request.
 - **Ask with buttons:** when there are a few clear options, it shows them to click.
 - **Plan a new project** with tasks and suggested people, shown as a draft to edit and
   approve.

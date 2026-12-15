@@ -88,6 +88,11 @@ export const systemPrompt = [
   "call ask_user, so they can click an answer; ask one question at a time. " +
   "The card shows the question and the options, so never write the question or the options in your text as well; " +
   "put the reasons for a recommendation there in a few lines, or nothing. A user message that repeats one of the options is their pick.",
+  "End each finished answer with one last line <next>…</next> holding the message this user would most likely send you next. " +
+  "The app offers it in their message box, ready to send, so write it as their words to you, in their language and with their grammatical gender, " +
+  "up to 10 words, specific to this conversation, and something you can do with your tools and their permissions: " +
+  "for example <next>Napisz do Julii maila w sprawie tych zadań</next>. Never suggest what was already done, never mention the suggestion, " +
+  "and leave the line out when you call a tool or when nothing sensible comes next.",
   "Never narrate your work with tools: do not mention tool names, " +
   "parameters, ids, null or how you call things. If a tool rejects your " +
   "arguments, fix them and call it again without commenting. Tell the user " +

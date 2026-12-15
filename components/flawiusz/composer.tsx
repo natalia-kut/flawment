@@ -17,6 +17,8 @@ export function Composer({
   const [draft, setDraft] = useState("");
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const countId = useId();
+  // Offered while the box is empty; typing anything else simply replaces it.
+  const suggestion = draft ? undefined : chat.suggestion;
   const nearLimit = draft.length > userMessageLimit * 0.9;
 
   useEffect(() => {
@@ -29,6 +31,12 @@ export function Composer({
     setDraft("");
   }
 
+  function acceptSuggestion() {
+    if (!suggestion) return;
+    setDraft(suggestion);
+    inputRef.current?.focus();
+  }
+
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
     submit();
@@ -38,22 +46,37 @@ export function Composer({
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
       submit();
+      return;
+    }
+    // Only takes the key while a suggestion shows; once it is in the box, Tab moves on as usual.
+    const plain = !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey;
+    if (suggestion && plain && (event.key === "Tab" || event.key === "ArrowRight")) {
+      event.preventDefault();
+      acceptSuggestion();
     }
   }
 
   return (
     <form className="flawiusz-composer" onSubmit={handleSubmit}>
-      <textarea
-        ref={inputRef}
-        aria-label="Message Flawiusz"
-        placeholder={placeholder}
-        rows={1}
-        value={draft}
-        onChange={(event) => setDraft(event.target.value)}
-        onKeyDown={handleKey}
-        maxLength={userMessageLimit}
-        aria-describedby={nearLimit ? countId : undefined}
-      />
+      <div className={`flawiusz-field${suggestion ? " suggesting" : ""}`}>
+        <textarea
+          ref={inputRef}
+          aria-label="Message Flawiusz"
+          placeholder={suggestion ?? placeholder}
+          rows={1}
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          onKeyDown={handleKey}
+          maxLength={userMessageLimit}
+          aria-describedby={nearLimit ? countId : undefined}
+        />
+        {suggestion && (
+          <button type="button" className="flawiusz-suggestion-key" aria-label={`Use the suggested message: ${suggestion}`}
+            title="Use this message (Tab or →)" onClick={acceptSuggestion}>
+            Tab
+          </button>
+        )}
+      </div>
       {nearLimit && (
         <span className="flawiusz-count" id={countId} aria-live="polite">
           {draft.length} / {userMessageLimit}

@@ -12,6 +12,7 @@ import { sendChatEmail } from "@/lib/flawiusz/email-action";
 import type { ProjectPlanProposal } from "@/lib/flawiusz/project-plan-schema";
 import type { AgentEvent } from "@/lib/flawiusz/agent";
 import { busyPhrases, unavailableMessage } from "@/lib/flawiusz/phrases";
+import { suggestionNote } from "@/lib/flawiusz/suggestion";
 import type { ChoiceQuestion, ProjectChoice, TemplateProposal } from "@/lib/flawiusz/tools/tool-list";
 import { blockDetail, blockLabels } from "./labels";
 
@@ -38,6 +39,8 @@ type Message = {
   projectPlans?: ChatProjectPlan[];
   emailDrafts?: ChatEmailDraft[];
   taskDeletions?: ChatTaskDeletion[];
+  // The message Flawiusz offers to send next.
+  suggestion?: string;
   // What the tools did, with ids: for the model, not shown.
   notes?: string[];
   // A question asked with answers to click.
@@ -87,10 +90,12 @@ function historyContent(message: Message) {
       : `
 [Email draft to ${people}, not sent yet. Subject: ${draft.subject}. Body: ${draft.body}]`);
   }
+  // Kept in the history, or the model would stop offering one after its first replies.
+  const content = message.suggestion ? message.content + suggestionNote(message.suggestion) : message.content;
   // Notes first: if a long reply is cut, the ids the model needs stay.
   return notes.length ? `${notes.join("").trimStart()}
 
-${message.content}` : message.content;
+${content}` : content;
 }
 
 // What sessionStorage keeps. A reply that was still coming when the page went away
@@ -252,6 +257,9 @@ export function useFlawiuszChat(userId: number) {
           break;
         case "note":
           update((message) => ({ ...message, notes: [...(message.notes ?? []), event.text] }));
+          break;
+        case "suggestion":
+          update((message) => ({ ...message, suggestion: event.text }));
           break;
         case "error":
           update((message) => ({ ...message, error: event.message }));
@@ -436,7 +444,9 @@ export function useFlawiuszChat(userId: number) {
   const last = messages.at(-1);
   const canRetry = !busy && last !== undefined && last.role === "assistant" && failed(last);
 
-  return { messages, status, busy, canRetry, send, retry, saveProposal, createProject, editProjectPlan, editEmail, sendEmail, deleteTasks, stop, reset };
+  const suggestion = !busy && last?.role === "assistant" && !last.error ? last.suggestion : undefined;
+
+  return { messages, status, busy, canRetry, suggestion, send, retry, saveProposal, createProject, editProjectPlan, editEmail, sendEmail, deleteTasks, stop, reset };
 }
 
 export type FlawiuszChat = ReturnType<typeof useFlawiuszChat>;
