@@ -73,10 +73,13 @@ test("Flawiusz runs projects, deletes tasks and records time off within the app'
     assert.deepEqual([closed.status, closed.name, closed.description, closed.end_date?.toISOString().slice(0, 10)], ["COMPLETED", name, "Kept", "2026-12-31"]);
     assert.ok(errorOf(await invoke(owner, "update_project", { project_id: project.id })));
 
-    // Members: people the manager works with.
-    assert.match(errorOf(await invoke(helper, "add_project_member", { project_id: project.id, user_id: owner.id }))!, /permission/);
-    assert.match(errorOf(await invoke(owner, "add_project_member", { project_id: project.id, user_id: outsider.id }))!, /Person unavailable/);
+    // Members: any active person, as in the app, but only by who manages the project.
+    assert.match(errorOf(await invoke(helper, "add_project_member", { project_id: project.id, user_id: teammate.id }))!, /permission/);
+    assert.equal(errorOf(await invoke(outsider, "add_project_member", { project_id: project.id, user_id: outsider.id })), "Project unavailable.");
+    assert.match(errorOf(await invoke(owner, "add_project_member", { project_id: project.id, user_id: helper.id }))!, /already a project member/);
     assert.equal(valueOf(await invoke(owner, "add_project_member", { project_id: project.id, user_id: teammate.id })).role, "CONTRIBUTOR");
+    await prisma.user.update({ where: { id: outsider.id }, data: { is_active: false } });
+    assert.match(errorOf(await invoke(owner, "add_project_member", { project_id: project.id, user_id: outsider.id }))!, /active user/);
 
     // Deleting only prepares a card, and only for tasks the person may delete.
     assert.match(errorOf(await invoke(helper, "delete_tasks", { task_ids: [ownersTask.id, helpersTask.id] }))!, /did not add: Owner's/);

@@ -3,6 +3,7 @@ import type { Actor } from "@/lib/rbac";
 import type { ApiScope } from "@/src/generated/prisma/enums";
 import type { FlawiuszTool } from "@/lib/flawiusz/tools/define";
 import { flawiuszTools, runDefinedTool } from "@/lib/flawiusz/tools/tool-list";
+import { deleteOneTask, sendEmail } from "./confirmed-tools";
 
 /**
  * The Flawiusz tools that every MCP client may call: read-only, and none that
@@ -16,11 +17,15 @@ export const mcpToolNames = [
 ] as const;
 
 // Only for tokens with MCP_WRITE. Their chat cards (`show`) are never drawn here: MCP only runs them.
-// Email stays in the chat, where a person reads the draft and clicks Send.
-const mcpFlawiuszWriteNames = ["create_task", "update_task", "update_task_status", "add_comment", "save_template"] as const;
+// Sending email and deleting tasks have tools of their own: see confirmed-tools.ts.
+const mcpFlawiuszWriteNames = [
+  "create_task", "update_task", "update_task_status", "add_comment",
+  "create_stage", "update_stage", "update_project", "add_project_member",
+  "add_time_off", "remove_time_off", "save_template",
+] as const;
 
-// Replaces a saved template when given its id, without checking for edits made meanwhile.
-const destructiveNames = new Set<string>(["save_template"]);
+// save_template replaces a saved template when given its id, without checking for edits made meanwhile.
+const destructiveNames = new Set<string>(["save_template", "remove_time_off", "delete_task", "send_email"]);
 
 function flawiuszTool(name: string) {
   const tool = flawiuszTools.find((candidate) => candidate.name === name);
@@ -34,7 +39,7 @@ export function mcpTools() {
 
 /** For tokens that allow changes. */
 export function mcpWriteTools(): FlawiuszTool[] {
-  return mcpFlawiuszWriteNames.map(flawiuszTool);
+  return [...mcpFlawiuszWriteNames.map(flawiuszTool), sendEmail, deleteOneTask];
 }
 
 /** A server for one request, acting as the person the access token belongs to, with what the token allows. */
@@ -43,7 +48,7 @@ export function createMcpServer(actor: Actor & { scopes: ApiScope[] }) {
   const register = (tool: FlawiuszTool, readOnly: boolean) => server.registerTool(tool.name, {
     description: tool.description,
     inputSchema: tool.input,
-    annotations: { readOnlyHint: readOnly, destructiveHint: destructiveNames.has(tool.name), openWorldHint: false },
+    annotations: { readOnlyHint: readOnly, destructiveHint: destructiveNames.has(tool.name), openWorldHint: tool.name === "send_email" },
   }, async (args) => {
     const result = await runDefinedTool(tool, args, { actor, chosenProjectId: undefined, client: "mcp" });
     return result.ok

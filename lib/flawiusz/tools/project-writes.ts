@@ -3,7 +3,6 @@ import { prisma } from "@/lib/prisma";
 import { mutateProject, ProjectError } from "@/lib/projects/service";
 import { visibleProjects } from "@/lib/rbac";
 import { mutateStage, StageError } from "@/lib/stages/service";
-import { colleaguesWhere } from "./people";
 import { defineTool } from "./define";
 import { day, recordId, weekday } from "./inputs";
 import { form, refusable } from "./service-call";
@@ -80,7 +79,7 @@ export const updateProject = defineTool({
 
 export const addProjectMember = defineTool({
   name: "add_project_member",
-  description: "Adds someone the user works with to a project, as a contributor unless told otherwise; they are notified. Needed before they can be assigned tasks there. Only for people who manage the project (can_manage); only its owner names coordinators.",
+  description: "Adds an active person to a project, as a contributor unless told otherwise; they are notified. Needed before they can be assigned tasks there. Only for people who manage the project (can_manage); only its owner names coordinators. Get the person's id from find_people, or from find_planning_candidates for someone the user does not work with yet.",
   status: "Adding them to the project…",
   changesWorkspace: true,
   input: z.object({ project_id: recordId, user_id: recordId, role: z.enum(["CONTRIBUTOR", "COORDINATOR"]).default("CONTRIBUTOR") }),
@@ -89,9 +88,10 @@ export const addProjectMember = defineTool({
     if (!await prisma.project.findFirst({ where: { id: project_id, ...visibleProjects(actor) }, select: { id: true } })) {
       return { ok: false, error: "Project unavailable." };
     }
-    const person = await prisma.user.findFirst({ where: { AND: [await colleaguesWhere(actor), { id: user_id }] }, select: { first_name: true, last_name: true } });
-    if (!person) return { ok: false, error: "Person unavailable. Find them with find_people first." };
+    // As on the project's Members tab: who manages it may add any active person, and the service checks both.
     const result = await refusable(ProjectError, () => mutateProject(actor, form({ operation: "add", project_id, user_id, role })));
-    return result.ok ? { ok: true, value: { project_id, user_id, name: `${person.first_name} ${person.last_name}`, role } } : result;
+    if (!result.ok) return result;
+    const person = await prisma.user.findUniqueOrThrow({ where: { id: user_id }, select: { first_name: true, last_name: true } });
+    return { ok: true, value: { project_id, user_id, name: `${person.first_name} ${person.last_name}`, role } };
   },
 });

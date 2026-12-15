@@ -177,7 +177,7 @@ recommendation or weekly summary.
 Flawiusz is scoped to Flawment and project work. Its tools use the signed-in
 person's permissions. Others' time off shows only as dates: the type is visible only to
 the person and their team lead. Project creation requires approval on the draft card,
-and tasks are deleted and emails sent only from their cards.
+and in the chat tasks are deleted and emails sent only from their cards.
 Staffing suggestions are based on recorded data and cannot guarantee someone
 has capacity. Weekly summaries use recorded completion dates and the task's
 current state, so they omit reopened tasks and older completions without a
@@ -198,8 +198,11 @@ Notifications work without any setup. For the rest:
   the people its owner works with, their time off, the owner's notifications and documents
   written from templates, as its owner does, and for those who may start projects, who could
   staff a new one; a token that may also make changes adds, edits and
-  moves tasks, comments and saves templates, with the app's own permissions and notifications.
-  Emails are only drafted in the app's chat, never through MCP.
+  moves tasks, comments, changes projects its owner manages (details, stages, new members),
+  records its owner's time off and saves templates, with the app's own permissions and notifications.
+  It can also send email to people its owner works with and delete tasks. There is no card to
+  click here: the MCP client asks its user before each call, so keep that approval on for
+  `send_email` and `delete_task`. The app cannot enforce it.
 - **Calendar feed and access tokens:** on **My profile → Sign-in & security**. Google
   Calendar fetches the feed from its own servers, so subscribing needs a public
   address (a deployment), not `localhost`.
