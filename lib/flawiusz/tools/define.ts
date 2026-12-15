@@ -16,6 +16,8 @@ export type ToolOutcome = {
   // Ends the turn after this step so the user can answer with buttons; written
   // out when the model said nothing in that step.
   question?: string;
+  // Ends the turn without writing anything: the card itself holds the question.
+  endTurn?: boolean;
 };
 
 type ToolDefinition<Input extends z.ZodObject, Output> = {
@@ -26,6 +28,8 @@ type ToolDefinition<Input extends z.ZodObject, Output> = {
   changesWorkspace?: boolean;
   input: Input;
   run: (args: z.infer<Input>, context: ToolContext) => Promise<ToolResult<Output>>;
+  // Kept with the reply for the model only, so later turns know the ids without looking them up.
+  note?: (value: Output) => string;
   show?: (value: Output, emit: (event: AgentEvent) => void) => ToolOutcome;
 };
 

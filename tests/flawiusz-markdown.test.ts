@@ -14,6 +14,14 @@ test("renders http(s) links, and nothing else, as links", () => {
   assert.equal(html("![chart](https://example.com/x.png)"), '<p><a href="https://example.com/x.png" target="_blank" rel="noopener noreferrer nofollow">chart</a></p>');
 });
 
+test("the app's own task and project pages are links, even with brackets in the title", () => {
+  assert.match(html("Added **[[TEST] Check links](/?task=12)**."), /<strong><a [^>]*href="\/\?task=12"[^>]*>\[TEST\] Check links<\/a><\/strong>/);
+  // A bracket the model dropped comes back.
+  assert.match(html("Added [TEST] Check links](/?task=12)."), /Added <a [^>]*>\[TEST\] Check links<\/a>\./);
+  assert.match(html("In [Portal](/?project=3)"), /<a [^>]*href="\/\?project=3"[^>]*>Portal<\/a>/);
+  assert.doesNotMatch(html("[out](//evil.example) [x](/api/files/1) [y](/?task=1&next=//evil)"), /<a /);
+});
+
 test("italics with underscores, but not inside names like list_tasks", () => {
   assert.match(html("This is _really_ it."), /<em>really<\/em>/);
   assert.doesNotMatch(html("Use list_tasks and get_task."), /<em>/);

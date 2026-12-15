@@ -114,13 +114,15 @@ export const listAbsences = defineTool({
           ],
         },
       },
-      select: { start_date: true, end_date: true, type: true, user: { select: { id: true, first_name: true, last_name: true, team_id: true } } },
+      select: { id: true, start_date: true, end_date: true, type: true, user: { select: { id: true, first_name: true, last_name: true, team_id: true } } },
       orderBy: [{ start_date: "asc" }, { id: "asc" }], take: 101,
     });
     return { ok: true, value: {
       from, to,
-      absences: absences.slice(0, 100).map(({ start_date, end_date, type, user }) => ({
-        person: { id: user.id, name: fullName(user) },
+      absences: absences.slice(0, 100).map(({ id, start_date, end_date, type, user }) => ({
+        // Only their own can be removed, with remove_time_off.
+        ...(user.id === actor.id ? { absence_id: id } : {}),
+        person: { id: user.id, name: fullName(user), ...(user.id === actor.id ? { is_current_user: true } : {}) },
         from: start_date.toISOString().slice(0, 10), to: end_date.toISOString().slice(0, 10),
         ...(canSeeAbsenceReason(viewer, user) ? { type: absenceTypeLabels[type] } : {}),
       })),

@@ -3,6 +3,9 @@ import { llmConfig, streamCompletion, type ChatMessage, type ToolSpec } from "./
 import { emptyReplyMessage, notSetUpMessage, randomBusyPhrase, stuckMessage } from "./phrases";
 import { systemPrompt } from "./prompt";
 import type { EmailDraft } from "./email";
+import type { TaskDeletion } from "./task-deletion";
+import { splitSuggestion, suggestionReminder } from "./suggestion";
+import { turnContext } from "./turn-context";
 import type { ChoiceQuestion } from "./tools/ask";
 import type { ProjectPlanProposal } from "./project-plan-schema";
 import { flawiuszTools, runTool, type ProjectChoice, type TemplateProposal, type ToolContext } from "./tools/tool-list";
@@ -21,6 +24,10 @@ export type AgentEvent =
   | { type: "project-plan"; proposal: ProjectPlanProposal }
   | { type: "email-draft"; draft: EmailDraft }
   | { type: "choices"; choice: ChoiceQuestion }
+  | { type: "task-deletion"; deletion: TaskDeletion }
+  | { type: "note"; text: string }
+  // What the user may want to send next, offered in the message box.
+  | { type: "suggestion"; text: string }
   | { type: "workspace-updated" }
   | { type: "tool-activity"; name: string; ok: boolean }
   | { type: "error"; message: string };
@@ -48,7 +55,11 @@ export async function runFlawiusz(
     return;
   }
 
-  const messages: ChatMessage[] = [{ role: "system", content: systemPrompt }, ...conversation];
+  // After the constant part, so the provider can still reuse that from its cache.
+  const system = context.actor ? `${systemPrompt}\n\n${await turnContext(context.actor)}` : systemPrompt;
+  const messages: ChatMessage[] = [{ role: "system", content: system }, ...conversation];
+  const latest = messages[messages.length - 1];
+  if (latest.role === "user") messages[messages.length - 1] = { ...latest, content: latest.content + suggestionReminder };
   const callCounts = new Map<string, number>();
   const completedWrites = new Map<string, string>();
   let wroteText = false;
@@ -63,26 +74,24 @@ export async function runFlawiusz(
     emit({ type: "status", label: randomBusyPhrase() });
 
     let startedStep = false;
-    const reply = await streamCompletion(
-      config,
-      messages,
-      toolSpecs,
-      (text) => {
-        // Separate text written before and after tool calls.
-        if (!startedStep && wroteText) text = `\n\n${text}`;
-        startedStep = wroteText = true;
-        emit({ type: "text", text });
-      },
-      signal,
-    );
+    const output = splitSuggestion((text) => {
+      // Separate text written before and after tool calls.
+      if (!startedStep && wroteText) text = `\n\n${text}`;
+      startedStep = wroteText = true;
+      emit({ type: "text", text });
+    });
+    const reply = await streamCompletion(config, messages, toolSpecs, output.push, signal);
+    const suggestion = output.end();
 
     if (reply.toolCalls.length === 0) {
       // Otherwise the chat would end on a busy phrase with no answer.
       if (!wroteText && !showedCard) emit({ type: "error", message: emptyReplyMessage });
+      else if (suggestion) emit({ type: "suggestion", text: suggestion });
       return;
     }
     messages.push({ role: "assistant", content: reply.content, reasoning: reply.reasoning, tool_calls: reply.toolCalls });
     let question: string | undefined;
+    let endTurn = false;
 
     for (const call of reply.toolCalls) {
       if (signal.aborted) return;
@@ -120,16 +129,19 @@ export async function runFlawiusz(
         completedWrites.set(signature, content);
         emit({ type: "workspace-updated" });
       }
+      if (result.ok && tool?.note) emit({ type: "note", text: tool.note(result.value) });
       if (result.ok && tool?.show) {
         const outcome = tool.show(result.value, emit);
         showedCard = true;
         content = outcome.content ?? content;
         question ??= outcome.question;
+        endTurn ||= Boolean(outcome.endTurn);
       }
 
       messages.push({ role: "tool", tool_call_id: call.id, content });
     }
 
+    if (endTurn) return;
     if (question) {
       if (!startedStep) emit({ type: "text", text: `${wroteText ? "\n\n" : ""}${question}` });
       return;

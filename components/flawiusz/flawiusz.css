@@ -160,6 +160,34 @@
 .flawiusz-email dd { margin: 0; font-weight: 600; }
 .flawiusz-email-body { margin: 12px 0; padding-top: 12px; border-top: 1px solid var(--border); white-space: pre-wrap; }
 .flawiusz-email-sent { margin: 0; color: var(--success, var(--accent)); font-weight: 600; }
+.flawiusz-email-field { display: grid; gap: 6px; margin-top: 12px; color: var(--muted); font-size: 13px; }
+.flawiusz-email-field :is(input, textarea) {
+  width: 100%; padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px;
+  background: var(--card); color: var(--foreground); font: inherit; font-size: 14px; line-height: 1.6;
+}
+.flawiusz-email-field :is(input, textarea):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.flawiusz-email-field textarea { min-height: 140px; max-height: 50dvh; resize: vertical; field-sizing: content; }
+.flawiusz-email .flawiusz-plan-actions { margin-top: 12px; }
+.flawiusz-deletion { margin-top: 12px; overflow: hidden; border: 1px solid var(--border); border-radius: 12px; background: var(--card); }
+.flawiusz-deletion + .flawiusz-status { margin-top: 14px; }
+.flawiusz-deletion header { display: flex; align-items: center; gap: 12px; padding: 14px 16px; }
+.flawiusz-deletion-icon {
+  display: grid; flex: 0 0 auto; width: 36px; height: 36px; place-items: center; border-radius: 10px;
+  background: color-mix(in srgb, var(--critical) 10%, var(--card)); color: var(--critical);
+}
+.flawiusz-deletion.done .flawiusz-deletion-icon { background: var(--accent-soft); color: var(--accent); }
+.flawiusz-message .flawiusz-deletion header p { margin: 0; }
+.flawiusz-deletion-title { font-weight: 650; }
+.flawiusz-deletion-hint { color: var(--muted); font-size: 13px; }
+.flawiusz-message .flawiusz-deletion ul { margin: 0; padding: 0; border-top: 1px solid var(--border); list-style: none; }
+.flawiusz-message .flawiusz-deletion li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 16px; margin: 0; padding: 10px 16px; }
+.flawiusz-message .flawiusz-deletion li + li { border-top: 1px solid var(--border); }
+.flawiusz-message .flawiusz-deletion li span { color: var(--muted); font-size: 13px; }
+.flawiusz-message .flawiusz-deletion li.deleted strong { color: var(--muted); font-weight: 500; text-decoration: line-through; }
+.flawiusz-message .flawiusz-deletion li strong { font-weight: 600; }
+.flawiusz-deletion > .flawiusz-error { margin: 0; padding: 10px 16px; border-top: 1px solid var(--border); }
+.flawiusz-deletion footer { display: flex; justify-content: flex-end; padding: 10px 16px; border-top: 1px solid var(--border); background: color-mix(in srgb, var(--foreground) 2%, var(--card)); }
+.flawiusz-deletion footer .danger-button { min-height: 36px; }
 .flawiusz-plan-editor .flawiusz-plan-task-editor { padding: 12px; border: 1px solid var(--border); border-radius: 8px; }
 .flawiusz-plan-task-editor legend { padding: 0 4px; font-weight: 600; }
 .flawiusz-tool-activity { margin-top: 8px; color: var(--muted); font-size: 13px; }
@@ -741,6 +769,15 @@
   resize: none;
   field-sizing: content;
 }
+
+.flawiusz-field { display: flex; position: relative; flex: 1; min-width: 0; }
+.flawiusz-field.suggesting textarea { padding-right: 58px; overflow: hidden; }
+.flawiusz-field.suggesting textarea::placeholder { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.flawiusz-suggestion-key {
+  position: absolute; top: 50%; right: 10px; padding: 3px 8px; border: 1px solid var(--border-strong); border-radius: 6px;
+  background: var(--card); color: var(--muted); font-size: 12px; font-weight: 600; line-height: 1.4; cursor: pointer; transform: translateY(-50%);
+}
+.flawiusz-suggestion-key:hover { border-color: var(--accent); color: var(--accent); }
 
 .flawiusz-composer textarea:focus {
   border-color: var(--accent);
