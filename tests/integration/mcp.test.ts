@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { prisma } from "../../lib/prisma";
+import { workspaceToday } from "../../lib/time-off/dates";
 import { createApiToken } from "../../lib/auth/api-tokens";
 import { POST, GET } from "../../app/api/mcp/route";
 
@@ -134,11 +135,13 @@ test("a token that allows changes adds tasks, moves them, comments and saves tem
     // Changing includes reading; a read-only token sees no write tool and cannot call one.
     const tools = (await rpc(ownerToken, "tools/list")).body.result.tools as { name: string; annotations: { readOnlyHint: boolean; destructiveHint: boolean } }[];
     assert.ok(["create_task", "update_task", "update_task_status", "add_comment", "save_template", "list_tasks"].every((name) => tools.some((tool) => tool.name === name)));
-    assert.equal(tools.some((tool) => tool.name === "draft_email"), false);
+    assert.ok(["create_stage", "update_stage", "update_project", "add_project_member", "add_time_off", "remove_time_off"].every((name) => tools.some((tool) => tool.name === name)));
+    assert.equal(tools.some((tool) => ["draft_email", "delete_tasks"].includes(tool.name)), false);
     assert.equal(tools.find((tool) => tool.name === "create_task")!.annotations.readOnlyHint, false);
     const annotations = (name: string) => tools.find((tool) => tool.name === name)!.annotations;
     assert.equal(annotations("create_task").destructiveHint, false);
     assert.equal(annotations("save_template").destructiveHint, true);
+    assert.equal(annotations("remove_time_off").destructiveHint, true);
     assert.equal(((await rpc(readOnly, "tools/list")).body.result.tools as { name: string }[]).some((tool) => tool.name === "create_task"), false);
     assert.ok((await call(readOnly, "create_task", { project_id: project.id, title: "Nope" })).error);
 
@@ -157,6 +160,21 @@ test("a token that allows changes adds tasks, moves them, comments and saves tem
     assert.equal((await prisma.task.findUniqueOrThrow({ where: { id: taskId } })).status, "IN_PROGRESS");
     assert.ok((await call(helperToken, "add_comment", { task_id: taskId, body: "Drafted, **review** please." })).value.id);
     assert.equal(await prisma.notification.count({ where: { user_id: owner.id, task_id: taskId, type: { in: ["TASK_STATUS", "TASK_COMMENT"] } } }), 2);
+
+    // The project itself, for who manages it; time off only for the token's owner.
+    const stage = await call(ownerToken, "create_stage", { project_id: project.id, name: "Launch", deadline: "2027-01-29" });
+    assert.ok((await call(ownerToken, "update_stage", { stage_id: stage.value.id, name: "After launch" })).value.updated);
+    assert.equal((await prisma.projectStage.findFirstOrThrow({ where: { project_id: project.id } })).name, "After launch");
+    assert.match((await call(helperToken, "create_stage", { project_id: project.id, name: "Mine" })).error!, /permission/);
+    assert.ok((await call(ownerToken, "update_project", { project_id: project.id, status: "IN_PROGRESS" })).value.updated);
+    assert.match((await call(helperToken, "update_project", { project_id: project.id, status: "COMPLETED" })).error!, /permission/);
+    assert.match((await call(helperToken, "add_project_member", { project_id: project.id, user_id: outsider.id })).error!, /permission/);
+    assert.equal((await call(ownerToken, "add_project_member", { project_id: project.id, user_id: outsider.id })).value.name, "Ula Mcp");
+    const day = workspaceToday();
+    const absence = await call(helperToken, "add_time_off", { type: "VACATION", from: day });
+    assert.match((await call(ownerToken, "remove_time_off", { absence_id: absence.value.id })).error!, /no longer exists/);
+    assert.ok((await call(helperToken, "remove_time_off", { absence_id: absence.value.id })).value.removed);
+    assert.ok((await call(readOnly, "add_time_off", { type: "VACATION", from: day })).error);
 
     // A template, saved for the project.
     const saved = await call(ownerToken, "save_template", {

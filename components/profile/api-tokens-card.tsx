@@ -106,7 +106,7 @@ export default function ApiTokensCard({ tokens }: { tokens: ApiTokenSummary[] })
         </fieldset>}
         <p className="muted-value">
           {uses[use].help}
-          {use === "MCP_READ" && changes && " It can also add tasks, change their status, comment and save templates, with your permissions, and asks you before each change."}
+          {use === "MCP_READ" && changes && " It can also add and edit tasks, comment, change the projects you manage, record your time off and save templates, with your permissions, and asks you before each change."}
         </p>
         <label>Expires after
           <select name="days" defaultValue="90">

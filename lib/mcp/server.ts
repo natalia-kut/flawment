@@ -16,11 +16,15 @@ export const mcpToolNames = [
 ] as const;
 
 // Only for tokens with MCP_WRITE. Their chat cards (`show`) are never drawn here: MCP only runs them.
-// Email stays in the chat, where a person reads the draft and clicks Send.
-const mcpFlawiuszWriteNames = ["create_task", "update_task", "update_task_status", "add_comment", "save_template"] as const;
+// Emails and deleting tasks stay in the chat, where a person reads the card and clicks Send or Delete.
+const mcpFlawiuszWriteNames = [
+  "create_task", "update_task", "update_task_status", "add_comment",
+  "create_stage", "update_stage", "update_project", "add_project_member",
+  "add_time_off", "remove_time_off", "save_template",
+] as const;
 
-// Replaces a saved template when given its id, without checking for edits made meanwhile.
-const destructiveNames = new Set<string>(["save_template"]);
+// save_template replaces a saved template when given its id, without checking for edits made meanwhile.
+const destructiveNames = new Set<string>(["save_template", "remove_time_off"]);
 
 function flawiuszTool(name: string) {
   const tool = flawiuszTools.find((candidate) => candidate.name === name);

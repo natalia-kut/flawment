@@ -198,8 +198,9 @@ Notifications work without any setup. For the rest:
   the people its owner works with, their time off, the owner's notifications and documents
   written from templates, as its owner does, and for those who may start projects, who could
   staff a new one; a token that may also make changes adds, edits and
-  moves tasks, comments and saves templates, with the app's own permissions and notifications.
-  Emails are only drafted in the app's chat, never through MCP.
+  moves tasks, comments, changes projects its owner manages (details, stages, new members),
+  records its owner's time off and saves templates, with the app's own permissions and notifications.
+  Emails and deleting tasks stay in the app's chat, never through MCP.
 - **Calendar feed and access tokens:** on **My profile → Sign-in & security**. Google
   Calendar fetches the feed from its own servers, so subscribing needs a public
   address (a deployment), not `localhost`.
