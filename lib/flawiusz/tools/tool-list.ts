@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { getCurrentDate } from "./date";
 import type { FlawiuszTool, ToolContext, ToolResult } from "./define";
-import { getTemplateFormat, listTemplates, proposeTemplate, renderDocument, saveTemplateTool } from "./documents";
+import { getTemplateFormat, listTemplates, proposeTemplate, renderDocument, saveTemplateTool, showDocument } from "./documents";
 import { askProject, listProjects } from "./projects";
 import { countTasks, findPlanningCandidates, getProject, getTask, listTasks, proposeProjectPlan, summarizeWeek } from "./workspace";
 import { addCommentTool, createTaskTool, updateTask, updateTaskStatus } from "./task-writes";
@@ -12,10 +12,12 @@ import { askUser } from "./ask";
 import { listComments } from "./comments";
 import { deleteTasks } from "./delete-tasks";
 import { addProjectMember, createStage, updateProject, updateStage } from "./project-writes";
+import { getProjectHealth } from "./project-health";
+import { deleteStage, removeProjectMember } from "./removals";
 import { addTimeOff, removeTimeOff } from "./time-off";
 
 export type { FlawiuszTool, ToolContext, ToolResult } from "./define";
-export type { TemplateProposal } from "./documents";
+export type { ReadyDocument, TemplateProposal } from "./documents";
 export type { ProjectChoice } from "./projects";
 export type { ChoiceQuestion } from "./ask";
 
@@ -25,6 +27,7 @@ export const flawiuszTools: FlawiuszTool[] = [
   getTemplateFormat,
   listProjects,
   getProject,
+  getProjectHealth,
   listTasks,
   getTask,
   listComments,
@@ -40,8 +43,10 @@ export const flawiuszTools: FlawiuszTool[] = [
   deleteTasks,
   createStage,
   updateStage,
+  deleteStage,
   updateProject,
   addProjectMember,
+  removeProjectMember,
   addTimeOff,
   removeTimeOff,
   draftEmail,
@@ -50,6 +55,7 @@ export const flawiuszTools: FlawiuszTool[] = [
   askProject,
   askUser,
   listTemplates,
+  showDocument,
   renderDocument,
   proposeTemplate,
   saveTemplateTool,

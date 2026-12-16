@@ -15,6 +15,6 @@ export const deleteTasks = defineTool({
   },
   show(deletion, emit) {
     emit({ type: "task-deletion", deletion });
-    return { content: "The card with a Delete button is visible. Nothing has been deleted yet." };
+    return { content: "The card with a Delete button is visible. Nothing has been deleted yet. The card says all this, so do not describe it or the button: finish with one short sentence at most." };
   },
 });

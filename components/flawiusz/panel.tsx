@@ -5,6 +5,8 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react"
 import { ChatLog } from "./chat-log";
 import { Composer } from "./composer";
 import { FullChat } from "./full-chat";
+import { ResizeIcon } from "./resize-icon";
+import { StarterQuestions } from "./starter-questions";
 import type { FlawiuszChat } from "./use-flawiusz-chat";
 import "./flawiusz.css";
 
@@ -139,7 +141,10 @@ export function FlawiuszPanel({
               New chat
             </button>
           )}
-          <button type="button" className="flawiusz-icon-button" aria-haspopup="dialog" onClick={() => setExpanded(true)}>Expand</button>
+          <button type="button" className="flawiusz-icon-button flawiusz-expand" aria-haspopup="dialog" aria-label="Expand chat" title="Expand chat"
+            onClick={() => setExpanded(true)}>
+            <ResizeIcon />
+          </button>
           <button
             type="button"
             className="flawiusz-icon-button close"
@@ -157,6 +162,7 @@ export function FlawiuszPanel({
               <strong>Hi, I&apos;m Flawiusz!</strong> I can answer questions about your projects, deadlines and team,
               and draft document templates for you.
             </p>
+            <StarterQuestions chat={chat} />
           </div>
         ) : (
           !expanded && <ChatLog chat={chat} className="in-panel" onOpenTemplate={onOpenTemplate} onOpenProject={() => onOpenChange(false)} />

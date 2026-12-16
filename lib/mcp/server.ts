@@ -3,7 +3,7 @@ import type { Actor } from "@/lib/rbac";
 import type { ApiScope } from "@/src/generated/prisma/enums";
 import type { FlawiuszTool } from "@/lib/flawiusz/tools/define";
 import { flawiuszTools, runDefinedTool } from "@/lib/flawiusz/tools/tool-list";
-import { deleteOneTask, sendEmail } from "./confirmed-tools";
+import { deleteOneStage, deleteOneTask, removeOneMember, sendEmail } from "./confirmed-tools";
 
 /**
  * The Flawiusz tools that every MCP client may call: read-only, and none that
@@ -11,13 +11,13 @@ import { deleteOneTask, sendEmail } from "./confirmed-tools";
  * named here or in the write list below, never by being added to Flawiusz.
  */
 export const mcpToolNames = [
-  "get_current_date", "get_current_user", "list_projects", "get_project", "list_tasks", "get_task", "list_comments", "count_tasks",
+  "get_current_date", "get_current_user", "list_projects", "get_project", "get_project_health", "list_tasks", "get_task", "list_comments", "count_tasks",
   "summarize_week", "find_people", "list_absences", "list_notifications", "find_planning_candidates",
   "get_template_format", "list_templates", "render_document",
 ] as const;
 
 // Only for tokens with MCP_WRITE. Their chat cards (`show`) are never drawn here: MCP only runs them.
-// Sending email and deleting tasks have tools of their own: see confirmed-tools.ts.
+// Sending email, deleting tasks and stages, and removing members have tools of their own: see confirmed-tools.ts.
 const mcpFlawiuszWriteNames = [
   "create_task", "update_task", "update_task_status", "add_comment",
   "create_stage", "update_stage", "update_project", "add_project_member",
@@ -25,7 +25,7 @@ const mcpFlawiuszWriteNames = [
 ] as const;
 
 // save_template replaces a saved template when given its id, without checking for edits made meanwhile.
-const destructiveNames = new Set<string>(["save_template", "remove_time_off", "delete_task", "send_email"]);
+const destructiveNames = new Set<string>(["save_template", "remove_time_off", "delete_task", "delete_stage", "remove_project_member", "send_email"]);
 
 function flawiuszTool(name: string) {
   const tool = flawiuszTools.find((candidate) => candidate.name === name);
@@ -39,7 +39,7 @@ export function mcpTools() {
 
 /** For tokens that allow changes. */
 export function mcpWriteTools(): FlawiuszTool[] {
-  return [...mcpFlawiuszWriteNames.map(flawiuszTool), sendEmail, deleteOneTask];
+  return [...mcpFlawiuszWriteNames.map(flawiuszTool), sendEmail, deleteOneTask, deleteOneStage, removeOneMember];
 }
 
 /** A server for one request, acting as the person the access token belongs to, with what the token allows. */

@@ -9,6 +9,7 @@ import type { TaskStatus } from "@/src/generated/prisma/enums";
 import { day, projectPlanSchema, recordId } from "../project-plan-schema";
 import { prepareProjectPlan, ProjectPlanError } from "../project-plan";
 import { defineTool } from "./define";
+import { weekday } from "./inputs";
 
 const taskSelect = {
   id: true, title: true, status: true, priority: true, deadline: true, created_at: true, updated_at: true, completed_at: true,
@@ -40,7 +41,7 @@ const openStatuses = ["TO_DO", "IN_PROGRESS", "IN_REVIEW"] as const;
 
 export const getProject = defineTool({
   name: "get_project",
-  description: "Gets details, stages (with ids and deadlines) and member ids and roles for a visible project, and whether the user manages it (can_manage). Only members can be assigned its tasks. Use this to resolve assignees by name within a project, and for the stage of a task.",
+  description: "Gets details, stages (with ids and deadlines) and member ids and roles for a visible project, and whether the user manages it (can_manage). members_without_access are still on the project but their accounts are deactivated: they can be removed from it, but never suggest or contact them. Only members can be assigned its tasks. Use this to resolve assignees by name within a project, and for the stage of a task.",
   status: "Opening the project…",
   input: z.object({ project_id: recordId }),
   async run({ project_id }, { actor }) {
@@ -52,7 +53,7 @@ export const getProject = defineTool({
         stages: { select: { id: true, name: true, deadline: true }, orderBy: [{ deadline: { sort: "asc", nulls: "last" } }, { id: "asc" }], take: 50 },
         memberships: {
           where: actor.role === "SUPER_ADMIN" ? {} : { user: { role: "USER" } },
-          select: { role: true, user: { select: { id: true, first_name: true, last_name: true } } },
+          select: { role: true, user: { select: { id: true, first_name: true, last_name: true, is_active: true } } },
           orderBy: { id: "asc" }, take: 101,
         },
       },
@@ -60,7 +61,14 @@ export const getProject = defineTool({
     if (!project) return { ok: false, error: "Project unavailable." };
     const { memberships, ...details } = project;
     const mine = await prisma.projectMembership.findFirst({ where: { project_id, user_id: actor.id }, select: { role: true } });
-    return { ok: true, value: { ...details, can_manage: can(mine?.role ?? null, "tasks:manage", actor.role), members: memberships.slice(0, 100), moreMembers: memberships.length > 100 } };
+    const people = memberships.slice(0, 100).map(({ role, user: { is_active, ...user } }) => ({ role, user, is_active }));
+    return { ok: true, value: {
+      ...details, can_manage: can(mine?.role ?? null, "tasks:manage", actor.role),
+      members: people.filter((member) => member.is_active).map(({ role, user }) => ({ role, user })),
+      // Deactivated accounts stay on the project until someone removes them, but cannot sign in or help.
+      members_without_access: people.filter((member) => !member.is_active).map(({ role, user }) => ({ role, user })),
+      moreMembers: memberships.length > 100,
+    } };
   },
 });
 
@@ -204,19 +212,20 @@ export const getTask = defineTool({
 
 export const countTasks = defineTool({
   name: "count_tasks",
-  description: "Counts tasks in visible projects by status, with the number of overdue ones, grouped by assignee or project. Use it for workload and progress questions (who has the most open work, how far along a project is). Filter by project, assignee or mine.",
+  description: "Counts tasks in visible projects by status, with the number of overdue ones, grouped by assignee or project (by default assignee within one project, otherwise project). Use it for workload and progress questions (who has the most open work, how far along a project is). Filter by project, assignee or mine.",
   status: "Counting tasks…",
   input: z.object({
-    group_by: z.enum(["assignee", "project"]),
+    group_by: z.enum(["assignee", "project"]).optional(),
     project_id: recordId.optional(), assignee_id: recordId.optional(), mine: z.boolean().optional(),
   }),
-  async run({ group_by, project_id, assignee_id, mine }, { actor }) {
+  async run({ group_by: wanted, project_id, assignee_id, mine }, { actor }) {
     if (!actor) return { ok: false, error: "Sign in first." };
     const assignee = mine ? actor.id : assignee_id;
     const where: Prisma.TaskWhereInput = {
       project: visibleProjects(actor), project_id, assigned_to: assignee,
       ...(assignee && actor.role !== "SUPER_ADMIN" ? { assignee: { role: "USER" } } : {}),
     };
+    const group_by = wanted ?? (project_id ? "assignee" : "project");
     const key = group_by === "assignee" ? "assigned_to" : "project_id";
     const overdueWhere = { ...where, status: { in: [...openStatuses] }, deadline: { lt: new Date(workspaceToday()) } };
     const [byStatus, overdue] = await prisma.$transaction([
@@ -310,9 +319,11 @@ export const proposeProjectPlan = defineTool({
   name: "propose_project_plan",
   description: "Shows a review card for a NEW project and its initial tasks. Creates nothing until the user clicks Create project. Assigned active users will join as contributors. Check availability for each assigned work window first; leave tasks unassigned if no suitable person is known.",
   status: "Putting the project plan together…",
-  input: projectPlanSchema,
-  async run(plan, { actor }) {
+  input: projectPlanSchema.extend({ weekends: z.boolean().optional().describe("True only when the user asked for dates on a weekend.") }),
+  async run({ weekends, ...plan }, { actor }) {
     if (!actor) return { ok: false, error: "Sign in first." };
+    const onWeekend = plan.tasks.flatMap(({ title, deadline }) => deadline && /^S/.test(weekday(deadline)) ? [`"${title}" (${weekday(deadline)} ${deadline})`] : []);
+    if (onWeekend.length && !weekends) return { ok: false, error: `These deadlines fall on a weekend: ${onWeekend.join(", ")}. Move them to a working day, usually the Friday before.` };
     try {
       return { ok: true, value: await prepareProjectPlan(actor, plan) };
     } catch (error) {
@@ -322,6 +333,6 @@ export const proposeProjectPlan = defineTool({
   },
   show(proposal, emit) {
     emit({ type: "project-plan", proposal });
-    return { content: "The draft is visible. The user can edit it before saving. No project or tasks have been saved." };
+    return { content: "The draft is visible with its dates, people and every task, and the user can edit it. Nothing is saved yet. Do not list the tasks again: explain the staffing choices in a few lines." };
   },
 });

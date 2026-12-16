@@ -3,6 +3,7 @@ import { saveTemplateFor } from "@/lib/documents/service";
 import { builtInTemplates } from "@/lib/documents/built-in-templates";
 import { getDocumentProjects, getDocumentTemplates } from "@/lib/documents/data";
 import { documentMarkdown } from "@/lib/documents/markdown";
+import type { Actor } from "@/lib/rbac";
 import { workspaceToday } from "@/lib/time-off/dates";
 import { projectList } from "./projects";
 import {
@@ -18,6 +19,7 @@ import {
   taskSortOptions,
   templateLimits,
   variableOptions,
+  type DocumentTemplate,
   type TemplateInput,
 } from "@/lib/documents/template-schema";
 import { taskPriorities, taskStatuses } from "@/lib/documents/types";
@@ -217,6 +219,44 @@ export const listTemplates = defineTool({
   },
 });
 
+const documentInput = z.object({ template_id: z.string().trim().min(1).max(100), project_id: recordId });
+
+async function templateFor(actor: Actor, templateId: string, projectId: number) {
+  const template = (await getDocumentTemplates(actor)).find((item) => item.id === templateId);
+  if (!template) return { ok: false as const, error: `There is no template ${templateId}; use an id from list_templates.` };
+  if (template.projectId !== null && template.projectId !== projectId) {
+    return { ok: false as const, error: `Template ${templateId} belongs to project ${template.projectId}.` };
+  }
+  return { ok: true as const, value: template };
+}
+
+/** A document ready on the Documents page, shown in the chat as a card. */
+export type ReadyDocument = { template: DocumentTemplate; project: { id: number; name: string } };
+
+export const showDocument = defineTool({
+  name: "show_document",
+  description:
+    "Shows a ready document (report, summary, plan, protocol) for one project as a card: the user previews it and opens it on the " +
+    "Documents page to print it or save it as PDF. Use this whenever they ask for a report or document. Built-in templates: " +
+    `${builtInTemplates.map(({ id, name, description }) => `${id} = ${name} (${description})`).join(" ")} ` +
+    "Use list_templates only when they mention a template of their own.",
+  status: "Laying out the document…",
+  input: documentInput,
+  async run({ template_id, project_id }, { actor }) {
+    if (!actor) return { ok: false, error: "Sign in first." };
+    const template = await templateFor(actor, template_id, project_id);
+    if (!template.ok) return template;
+    const project = (await projectList(actor)).find((item) => item.id === project_id);
+    if (!project) return { ok: false, error: `There is no project ${project_id}; use an id from list_projects.` };
+    return { ok: true, value: { template: template.value, project: { id: project.id, name: project.name } } satisfies ReadyDocument };
+  },
+  note: ({ template, project }) => `Showed document "${template.name}" (${template.id}) for project_id ${project.id}`,
+  show(document, emit) {
+    emit({ type: "document", document });
+    return { content: "The document is visible as a card with Preview and Open in Documents. Documents are in English. Do not write its content out; add at most two sentences." };
+  },
+});
+
 export const renderDocument = defineTool({
   name: "render_document",
   description:
@@ -224,14 +264,12 @@ export const renderDocument = defineTool({
     "the Documents page, with charts summarised in words. Use list_templates for template ids and list_projects " +
     "for project ids.",
   status: "Writing the document…",
-  input: z.object({ template_id: z.string().trim().min(1).max(100), project_id: recordId }),
+  input: documentInput,
   async run({ template_id, project_id }, { actor }) {
     if (!actor) return { ok: false, error: "Sign in first." };
-    const template = (await getDocumentTemplates(actor)).find((item) => item.id === template_id);
-    if (!template) return { ok: false, error: `There is no template ${template_id}; use an id from list_templates.` };
-    if (template.projectId !== null && template.projectId !== project_id) {
-      return { ok: false, error: `Template ${template_id} belongs to project ${template.projectId}.` };
-    }
+    const found = await templateFor(actor, template_id, project_id);
+    if (!found.ok) return found;
+    const template = found.value;
     const [project] = await getDocumentProjects(actor, project_id);
     if (!project) return { ok: false, error: `There is no project ${project_id}; use an id from list_projects.` };
     return { ok: true, value: documentMarkdown(template, project, workspaceToday()) };

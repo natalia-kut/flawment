@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useEffect, useRef } from "react";
 import { ChatLog } from "./chat-log";
 import { Composer } from "./composer";
+import { ResizeIcon } from "./resize-icon";
 import type { FlawiuszChat } from "./use-flawiusz-chat";
 
 export function FullChat({ chat, onClose, onOpenTemplate }: {
@@ -33,7 +34,9 @@ export function FullChat({ chat, onClose, onOpenTemplate }: {
           <p>Your project assistant</p>
         </div>
         <button type="button" className="secondary-button" onClick={chat.reset} disabled={!chat.messages.length}>New chat</button>
-        <button type="button" className="secondary-button" onClick={onClose} autoFocus>Minimize chat</button>
+        <button type="button" className="secondary-button flawiusz-expand" aria-label="Minimize chat" title="Minimize chat" onClick={onClose} autoFocus>
+          <ResizeIcon inwards />
+        </button>
       </header>
       <ChatLog chat={chat} className="in-full-chat" onOpenTemplate={onOpenTemplate} onOpenProject={onClose} />
       <Composer chat={chat} placeholder="Ask Flawiusz…" />
