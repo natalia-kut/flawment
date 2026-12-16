@@ -59,7 +59,7 @@ test("sends reasoning back on tool-call turns and streams only the content", asy
   const text = events.flatMap((event) => (event.type === "text" ? [event.text] : []));
   assert.deepEqual(text, ["Done"]);
   assert.deepEqual(events.filter((event) => event.type === "tool-activity"), [
-    { type: "tool-activity", name: "get_current_date", ok: true },
+    { type: "tool-activity", name: "get_current_date", label: "Checking the calendar", ok: true },
   ]);
 });
 
@@ -125,6 +125,30 @@ test("does not add an error after a written answer", async () => {
   assert.ok(!events.some((event) => event.type === "error"));
 });
 
+const shownText = (events: AgentEvent[]) =>
+  events.reduce((text, event) => event.type !== "text" ? text : event.replace ? event.text : text + event.text, "");
+
+test("what was written before a lookup gives way to the answer", async () => {
+  stubModel((request) => request === 0 ? [{ content: "Let me check.", tool_calls: [dateCall()] }] : [{ content: "It is " }, { content: "Friday." }]);
+
+  assert.equal(shownText(await run()), "It is Friday.");
+});
+
+test("what was written with a card stays, and the model is told not to repeat it", async (t) => {
+  const card = flawiuszTools.find(({ name }) => name === "delete_stage")!;
+  t.mock.method(card, "run", async () => ({ ok: true, value: { kind: "stage", id: 1, name: "Pilot", project: { id: 2, name: "App" }, tasks: 3 } }));
+  stubModel((request) => request === 0
+    ? [{ content: "It has three tasks." }, { tool_calls: [{ index: 0, id: "card", function: { name: "delete_stage", arguments: '{"stage_id":1}' } }] }]
+    : [{ content: "Confirm on the card." }]);
+
+  const events = await run();
+
+  assert.equal(shownText(events), "It has three tasks.\n\nConfirm on the card.");
+  assert.ok(events.some((event) => event.type === "removal" && event.removal.name === "Pilot"));
+  assert.ok(!events.some((event) => event.type === "workspace-updated"));
+  assert.match(requests[1].messages.at(-1)!.content, /Nothing has been removed yet.*do not repeat it/);
+});
+
 test("the suggested next message is kept out of the text, however it is cut into chunks", async () => {
   stubModel(() => ["Two tasks ", "are late.\n\n<", "ne", "xt>Write to ", "Julia</ne", "xt>"].map((content) => ({ content })));
 
@@ -132,6 +156,12 @@ test("the suggested next message is kept out of the text, however it is cut into
 
   assert.equal(events.flatMap((event) => event.type === "text" ? [event.text] : []).join(""), "Two tasks are late.");
   assert.deepEqual(events.at(-1), { type: "suggestion", text: "Write to Julia" });
+});
+
+test("the message just sent is not suggested again", async () => {
+  stubModel(() => [{ content: "Hello!<next>hi.</next>" }]);
+
+  assert.ok(!(await run()).some((event) => event.type === "suggestion"));
 });
 
 test("text that only looks like a suggestion stays", async () => {

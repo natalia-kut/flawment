@@ -6,6 +6,8 @@ import { saveTemplate } from "@/lib/documents/actions";
 import { templateGoneMessage } from "@/lib/documents/template-schema";
 import { applyProjectPlan } from "@/lib/flawiusz/project-plan-action";
 import type { EmailDraft } from "@/lib/flawiusz/email";
+import type { Removal } from "@/lib/flawiusz/removal";
+import { confirmRemoval as applyRemoval } from "@/lib/flawiusz/removal-action";
 import type { TaskDeletion } from "@/lib/flawiusz/task-deletion";
 import { deleteChatTasks } from "@/lib/flawiusz/task-deletion-action";
 import { sendChatEmail } from "@/lib/flawiusz/email-action";
@@ -13,7 +15,7 @@ import type { ProjectPlanProposal } from "@/lib/flawiusz/project-plan-schema";
 import type { AgentEvent } from "@/lib/flawiusz/agent";
 import { busyPhrases, unavailableMessage } from "@/lib/flawiusz/phrases";
 import { suggestionNote } from "@/lib/flawiusz/suggestion";
-import type { ChoiceQuestion, ProjectChoice, TemplateProposal } from "@/lib/flawiusz/tools/tool-list";
+import type { ChoiceQuestion, ProjectChoice, ReadyDocument, TemplateProposal } from "@/lib/flawiusz/tools/tool-list";
 import { blockDetail, blockLabels } from "./labels";
 
 // Shown when the user stops Flawiusz before it wrote anything; never sent back to the model.
@@ -30,6 +32,8 @@ export type ChatEmailDraft = EmailDraft & { sending?: boolean; sent?: number; fa
 // deleted: the ids already gone; the rest can be tried again.
 export type ChatTaskDeletion = TaskDeletion & { deleting?: boolean; deleted?: number[]; error?: string };
 
+export type ChatRemoval = Removal & { saving?: boolean; done?: boolean; error?: string };
+
 type Message = {
   id: number;
   role: "user" | "assistant";
@@ -39,13 +43,15 @@ type Message = {
   projectPlans?: ChatProjectPlan[];
   emailDrafts?: ChatEmailDraft[];
   taskDeletions?: ChatTaskDeletion[];
+  removals?: ChatRemoval[];
+  documents?: ReadyDocument[];
   // The message Flawiusz offers to send next.
   suggestion?: string;
   // What the tools did, with ids: for the model, not shown.
   notes?: string[];
   // A question asked with answers to click.
   choice?: ChoiceQuestion;
-  toolActivity?: { name: string; ok: boolean }[];
+  toolActivity?: { name: string; label?: string; ok: boolean }[];
   // Projects offered as buttons when Flawiusz asks which project a template is for.
   projectChoices: ProjectChoice[];
   // On a user message sent with one of those buttons: the project id, or null for all projects.
@@ -80,6 +86,9 @@ function historyContent(message: Message) {
   for (const { tasks, deleted = [] } of message.taskDeletions ?? []) {
     notes.push(`\n[Delete card: ${tasks.map((task) => `"${task.title}" (task_id ${task.id}) ${deleted.includes(task.id) ? "deleted" : "not deleted"}`).join("; ")}]`);
   }
+  for (const { kind, id, name, project, done } of message.removals ?? []) {
+    notes.push(`\n[Card to ${kind === "stage" ? `delete stage "${name}" (stage_id ${id})` : `remove "${name}" (user_id ${id})`} in project_id ${project.id}: ${done ? "confirmed, done" : "not confirmed"}]`);
+  }
   if (message.choice) notes.push(`
 [Asked "${message.choice.question}" with answers: ${message.choice.options.join("; ")}]`);
   for (const draft of message.emailDrafts ?? []) {
@@ -110,6 +119,7 @@ function readConversation(key: string): Message[] {
       projectPlans: message.projectPlans?.map((plan) => ({ ...plan, saving: false })),
       emailDrafts: message.emailDrafts?.map((draft) => ({ ...draft, sending: false })),
       taskDeletions: message.taskDeletions?.map((deletion) => ({ ...deletion, deleting: false })),
+      removals: message.removals?.map((removal) => ({ ...removal, saving: false })),
       ...(saved.answering && index === saved.messages.length - 1 && message.role === "assistant" && !message.error
         ? { content: message.content || stoppedText }
         : {}),
@@ -204,6 +214,7 @@ export function useFlawiuszChat(userId: number) {
       Boolean(message.projectPlans?.length) ||
       Boolean(message.emailDrafts?.length) ||
       Boolean(message.taskDeletions?.length) ||
+      Boolean(message.removals?.length) ||
       Boolean(message.notes?.length) ||
       Boolean(message.choice) ||
       message.projectChoices.length > 0 ||
@@ -225,7 +236,7 @@ export function useFlawiuszChat(userId: number) {
           setStatus(event.label);
           break;
         case "text":
-          update((message) => ({ ...message, content: message.content + event.text }));
+          update((message) => ({ ...message, content: event.replace ? event.text : message.content + event.text }));
           break;
         case "template":
           update((message) => ({ ...message, templates: [...message.templates, { id: event.id, name: event.name }] }));
@@ -235,7 +246,7 @@ export function useFlawiuszChat(userId: number) {
           router.refresh();
           break;
         case "tool-activity":
-          update((message) => ({ ...message, toolActivity: [...(message.toolActivity ?? []), { name: event.name, ok: event.ok }] }));
+          update((message) => ({ ...message, toolActivity: [...(message.toolActivity ?? []), { name: event.name, label: event.label, ok: event.ok }] }));
           break;
         case "projects":
           update((message) => ({ ...message, projectChoices: event.projects }));
@@ -254,6 +265,12 @@ export function useFlawiuszChat(userId: number) {
           break;
         case "task-deletion":
           update((message) => ({ ...message, taskDeletions: [...(message.taskDeletions ?? []), event.deletion] }));
+          break;
+        case "removal":
+          update((message) => ({ ...message, removals: [...(message.removals ?? []), event.removal] }));
+          break;
+        case "document":
+          update((message) => ({ ...message, documents: [...(message.documents ?? []), event.document] }));
           break;
         case "note":
           update((message) => ({ ...message, notes: [...(message.notes ?? []), event.text] }));
@@ -406,6 +423,30 @@ export function useFlawiuszChat(userId: number) {
     }
   }
 
+  // Only here does a stage or a member go: when the user confirms on the card.
+  async function confirmRemoval(messageId: number, index: number) {
+    const removal = messages.find((message) => message.id === messageId)?.removals?.[index];
+    const key = `remove:${messageId}:${index}`;
+    if (!removal || removal.done || pendingPlans.current.has(key)) return;
+    pendingPlans.current.add(key);
+    const change = (patch: Partial<ChatRemoval>) => setMessages((current) => current.map((message) =>
+      message.id === messageId ? {
+        ...message,
+        removals: message.removals?.map((item, position) => position === index ? { ...item, ...patch } : item),
+      } : message,
+    ));
+    change({ saving: true, error: undefined });
+    try {
+      const result = await applyRemoval({ kind: removal.kind, id: removal.id, projectId: removal.project.id });
+      change(result.ok ? { saving: false, done: true } : { saving: false, error: result.error });
+      if (result.ok) router.refresh();
+    } catch {
+      change({ saving: false, error: "Something went wrong. Try again." });
+    } finally {
+      pendingPlans.current.delete(key);
+    }
+  }
+
   // Only here does an email leave: when the user clicks Send on the draft.
   async function sendEmail(messageId: number, index: number) {
     const draft = messages.find((message) => message.id === messageId)?.emailDrafts?.[index];
@@ -446,7 +487,7 @@ export function useFlawiuszChat(userId: number) {
 
   const suggestion = !busy && last?.role === "assistant" && !last.error ? last.suggestion : undefined;
 
-  return { messages, status, busy, canRetry, suggestion, send, retry, saveProposal, createProject, editProjectPlan, editEmail, sendEmail, deleteTasks, stop, reset };
+  return { messages, status, busy, canRetry, suggestion, send, retry, saveProposal, createProject, editProjectPlan, editEmail, sendEmail, deleteTasks, confirmRemoval, stop, reset };
 }
 
 export type FlawiuszChat = ReturnType<typeof useFlawiuszChat>;

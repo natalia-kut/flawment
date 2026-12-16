@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ChatLog } from "@/components/flawiusz/chat-log";
 import { Composer } from "@/components/flawiusz/composer";
+import { ResizeIcon } from "@/components/flawiusz/resize-icon";
+import { StarterQuestions } from "@/components/flawiusz/starter-questions";
 import { FullChat } from "@/components/flawiusz/full-chat";
 import type { FlawiuszChat } from "@/components/flawiusz/use-flawiusz-chat";
 import PageHeader from "@/components/page-header";
@@ -177,16 +179,15 @@ export default function Dashboard({ chat, firstName, celebrations = [], workspac
               }}>New chat</button>
               <button className="secondary-button flawiusz-expand" type="button" aria-haspopup="dialog" aria-label="Expand chat"
                 title="Expand chat" onClick={() => setChatExpanded(true)}>
-                <svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9" />
-                </svg>
+                <ResizeIcon />
               </button>
             </div>
           )}
         </div>
         {/* Always there, so screen readers already follow it when the first answer arrives. */}
         {!chatExpanded && <ChatLog chat={chat} className="in-hero" onOpenTemplate={onOpenTemplate} />}
-        <Composer chat={chat} placeholder="e.g. What should I focus on this week?" />
+        <Composer chat={chat} placeholder="Ask about your projects, tasks or team…" />
+        <StarterQuestions chat={chat} />
       </section>
       {chatExpanded && <FullChat chat={chat} onClose={() => setChatExpanded(false)} onOpenTemplate={(id) => {
         setChatExpanded(false);

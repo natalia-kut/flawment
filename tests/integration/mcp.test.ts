@@ -88,7 +88,7 @@ test("an MCP client reads what the token's owner may see, and nothing else", asy
     assert.equal(listed.status, 200);
     const tools = listed.body.result.tools as { name: string; annotations: { readOnlyHint: boolean } }[];
     assert.deepEqual(tools.map((tool) => tool.name), [
-      "get_current_date", "get_current_user", "list_projects", "get_project", "list_tasks", "get_task", "list_comments", "count_tasks",
+      "get_current_date", "get_current_user", "list_projects", "get_project", "get_project_health", "list_tasks", "get_task", "list_comments", "count_tasks",
       "summarize_week", "find_people", "list_absences", "list_notifications", "find_planning_candidates",
       "get_template_format", "list_templates", "render_document",
     ]);
@@ -173,7 +173,7 @@ test("a token that allows changes adds tasks, moves them, comments and saves tem
     assert.ok(["create_stage", "update_stage", "update_project", "add_project_member", "add_time_off", "remove_time_off"].every((name) => tools.some((tool) => tool.name === name)));
     // The chat's cards are not here; the tools that act at once are marked as such.
     assert.equal(tools.some((tool) => ["draft_email", "delete_tasks"].includes(tool.name)), false);
-    assert.ok(tools.filter((tool) => ["send_email", "delete_task"].includes(tool.name)).every((tool) => tool.annotations.destructiveHint));
+    assert.ok(tools.filter((tool) => ["send_email", "delete_task", "delete_stage", "remove_project_member"].includes(tool.name)).every((tool) => tool.annotations.destructiveHint));
     assert.equal(tools.find((tool) => tool.name === "create_task")!.annotations.readOnlyHint, false);
     const annotations = (name: string) => tools.find((tool) => tool.name === name)!.annotations;
     assert.equal(annotations("create_task").destructiveHint, false);
@@ -221,6 +221,17 @@ test("a token that allows changes adds tasks, moves them, comments and saves tem
     assert.ok((await call(ownerToken, "delete_task", { task_id: spare, title: "Spare" })).value.deleted);
     assert.equal(await prisma.task.count({ where: { id: spare } }), 0);
     assert.ok((await call(readOnly, "delete_task", { task_id: taskId, title: "Write the release notes" })).error);
+
+    // So do stages and members.
+    assert.equal((await call(readOnly, "get_project_health", { project_id: project.id })).value.project.id, project.id);
+    assert.match((await call(ownerToken, "delete_stage", { stage_id: stage.value.id, name: "Launch" })).error!, /Nothing was removed/);
+    assert.match((await call(helperToken, "delete_stage", { stage_id: stage.value.id, name: "After launch" })).error!, /manage the project/);
+    assert.ok((await call(ownerToken, "delete_stage", { stage_id: stage.value.id, name: "After launch" })).value.removed);
+    assert.equal(await prisma.projectStage.count({ where: { project_id: project.id } }), 0);
+    const member = { project_id: project.id, user_id: outsider.id };
+    assert.match((await call(ownerToken, "remove_project_member", { ...member, name: "Wit Mcp" })).error!, /Nothing was removed/);
+    assert.ok((await call(readOnly, "remove_project_member", { ...member, name: "Ula Mcp" })).error);
+    assert.ok((await call(ownerToken, "remove_project_member", { ...member, name: "Ula Mcp" })).value.removed);
 
     // Email goes at once, only to people the sender works with, under their right names.
     const smtp = await fakeSmtp();

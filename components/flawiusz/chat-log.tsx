@@ -8,6 +8,10 @@ import { ProjectPlanCard } from "./project-plan-card";
 import { EmailDraftCard } from "./email-draft-card";
 import { TaskDeletionCard } from "./task-deletion-card";
 import { ChoiceCard } from "./choice-card";
+import { DocumentCard } from "./document-card";
+import { RemovalCard } from "./removal-card";
+import { ToolSteps } from "./tool-steps";
+import type { ReadyDocument } from "@/lib/flawiusz/tools/tool-list";
 import type { FlawiuszChat } from "./use-flawiusz-chat";
 import "./flawiusz.css";
 
@@ -23,11 +27,25 @@ export function ChatLog({
   className: string;
 }) {
   const logRef = useRef<HTMLDivElement>(null);
-  const followLatest = useRef(true);
+  // Where the log last scrolled by itself; null once the user scrolled away.
+  const followed = useRef<number | null>(0);
+  const asked = useRef(0);
+  const [reading, setReading] = useState<ReadyDocument | null>(null);
   const [previewing, setPreviewing] = useState<{ messageId: number; index: number } | null>(null);
 
   useEffect(() => {
-    if (followLatest.current) logRef.current?.scrollTo({ top: logRef.current.scrollHeight });
+    const log = logRef.current;
+    if (!log) return;
+    const questions = log.querySelectorAll<HTMLElement>(".flawiusz-message.user");
+    // A new question brings the log back to it, wherever the user had scrolled.
+    if (questions.length !== asked.current) followed.current = 0;
+    asked.current = questions.length;
+    if (followed.current === null) return;
+    // Follow the answer as it grows, but never past its question: a long answer is read from its start.
+    const question = questions[questions.length - 1];
+    const toQuestion = question ? question.getBoundingClientRect().top - log.getBoundingClientRect().top + log.scrollTop - 12 : Infinity;
+    followed.current = Math.max(0, Math.min(log.scrollHeight - log.clientHeight, toQuestion));
+    log.scrollTo({ top: followed.current });
   }, [chat.messages, chat.status]);
 
   const previewed = previewing
@@ -44,8 +62,8 @@ export function ChatLog({
     <div className={`flawiusz-log ${className}`} ref={logRef} role="log" aria-label="Chat messages" aria-busy={chat.busy}
       tabIndex={chat.messages.length ? 0 : -1}
       onScroll={(event) => {
-        const log = event.currentTarget;
-        followLatest.current = log.scrollHeight - log.scrollTop - log.clientHeight < 48;
+        const { scrollTop } = event.currentTarget;
+        if (followed.current !== null && Math.abs(scrollTop - followed.current) > 48) followed.current = null;
       }}>
       {chat.messages.map((message) => (
         <div className={`flawiusz-message ${message.role}`} key={message.id}>
@@ -54,12 +72,6 @@ export function ChatLog({
           ) : (
             <>
               {message.content && <Markdown text={message.content} />}
-              {!!message.toolActivity?.length && <details className="flawiusz-tool-activity">
-                <summary>Tool activity ({message.toolActivity.length})</summary>
-                <ol>{message.toolActivity.map(({ name, ok }, index) => (
-                  <li key={index}><code>{name}</code> <span>{ok ? "Completed" : "Failed"}</span></li>
-                ))}</ol>
-              </details>}
               {message.choice && (
                 <ChoiceCard choice={message.choice} onAnswer={(answer) => void chat.send(answer)}
                   // Only the latest question can be answered.
@@ -103,6 +115,12 @@ export function ChatLog({
               {message.taskDeletions?.map((deletion, index) => (
                 <TaskDeletionCard key={index} deletion={deletion} onDelete={() => void chat.deleteTasks(message.id, index)} />
               ))}
+              {message.removals?.map((removal, index) => (
+                <RemovalCard key={index} removal={removal} onConfirm={() => void chat.confirmRemoval(message.id, index)} />
+              ))}
+              {message.documents?.map((document, index) => (
+                <DocumentCard key={index} document={document} onPreview={() => setReading(document)} />
+              ))}
               {message.templates.map((template) => (
                 <div className="flawiusz-template" key={template.id}>
                   <span>
@@ -119,6 +137,7 @@ export function ChatLog({
                   Try again
                 </button>
               )}
+              {!!message.toolActivity?.length && <ToolSteps steps={message.toolActivity} working={message.id === workingId} />}
               {message.id === workingId && (
                 <p className="flawiusz-status">
                   <span className="flawiusz-typing" aria-hidden="true">
@@ -135,6 +154,9 @@ export function ChatLog({
       ))}
     </div>
 
+      {reading && (
+        <TemplatePreviewDialog initialProjectId={reading.project.id} onClose={() => setReading(null)} onSave={() => {}} saved saving={false} template={reading.template} />
+      )}
       {previewing && previewed && (
         <TemplatePreviewDialog
           initialProjectId={previewed.projectId}

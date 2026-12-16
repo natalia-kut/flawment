@@ -13,7 +13,7 @@ test("weeks run Monday to Sunday, this one and the one before", () => {
 
 test("the calendar names each day, so next Friday is not worked out by the model", () => {
   const lines = calendarText("2026-12-15").split("\n");
-  assert.equal(lines[0], "Today is Tuesday, 2026-12-15.");
+  assert.equal(lines[0], "Today is Tuesday, 2026-12-15. Tomorrow is Wednesday, 2026-12-16; no other day is tomorrow.");
   assert.match(lines[1], /^Last week: Mon 2026-12-07, .*Sun 2026-12-13$/);
   assert.match(lines[2], /^This week: Mon 2026-12-14, .*Sun 2026-12-20$/);
   assert.match(lines[3], /^Next week: .*Fri 2026-12-25/);

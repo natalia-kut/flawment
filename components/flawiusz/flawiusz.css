@@ -89,9 +89,8 @@
 
 /* Drag the corner to make the conversation taller; Expand opens it full screen. */
 .flawiusz-log.in-hero {
-  height: clamp(160px, 32dvh, 320px);
   min-height: 160px;
-  max-height: 85dvh;
+  max-height: min(52dvh, 620px);
   resize: vertical;
   margin: 0 -8px;
   padding: 14px 8px;
@@ -132,11 +131,35 @@
 .flawiusz-full-title h2 { margin: 0; font-size: 18px; letter-spacing: -0.3px; line-height: 1.2; }
 .flawiusz-full-title p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
 .flawiusz-log.in-full-chat { min-height: 0; overscroll-behavior: contain; }
-.flawiusz-project-plan { margin-top: 12px; padding: 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); }
-.flawiusz-project-plan h3 { margin: 0 0 8px; }
-.flawiusz-project-plan details { margin: 10px 0; }
-.flawiusz-project-plan summary { cursor: pointer; font-weight: 600; }
-.flawiusz-project-plan li + li { margin-top: 10px; }
+.flawiusz-project-plan.editing { margin-top: 12px; padding: 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); }
+.flawiusz-project-plan.editing h3 { margin: 0 0 8px; }
+/* Cards in a reply: an icon with a title, rows, and the buttons in a footer. */
+.flawiusz-card, .flawiusz-deletion { margin-top: 12px; overflow: hidden; border: 1px solid var(--border); border-radius: 12px; background: var(--card); }
+.flawiusz-card header, .flawiusz-deletion header { display: flex; align-items: center; gap: 12px; padding: 14px 16px; }
+.flawiusz-card-icon { display: grid; flex: 0 0 auto; width: 36px; height: 36px; place-items: center; border-radius: 10px; background: var(--accent-soft); color: var(--accent); }
+.flawiusz-message .flawiusz-card :is(header, .flawiusz-card-body) p { margin: 0; }
+.flawiusz-card-title { font-weight: 650; }
+.flawiusz-card-hint { color: var(--muted); font-size: 13px; }
+.flawiusz-card-body { display: grid; gap: 10px; padding: 0 16px 14px; }
+.flawiusz-card dl { display: grid; gap: 4px; margin: 0; font-size: 13px; }
+.flawiusz-card dl > div { display: flex; gap: 10px; }
+.flawiusz-card dt { flex: 0 0 52px; color: var(--muted); }
+.flawiusz-card dd { margin: 0; font-weight: 600; }
+.flawiusz-message .flawiusz-card ol { margin: 0; padding: 0; border-top: 1px solid var(--border); list-style: none; }
+.flawiusz-message .flawiusz-card li { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin: 0; padding: 11px 16px; }
+.flawiusz-message .flawiusz-card li + li { border-top: 1px solid var(--border); }
+.flawiusz-plan-task { display: grid; gap: 3px; min-width: 0; }
+.flawiusz-message .flawiusz-plan-task p { margin: 0; color: var(--muted); font-size: 13px; }
+.flawiusz-plan-meta { display: flex; flex-wrap: wrap; gap: 2px 14px; }
+.flawiusz-plan-priority::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--warning); }
+.flawiusz-plan-priority:is([data-priority="HIGH"], [data-priority="URGENT"])::before { background: var(--critical); }
+.flawiusz-plan-priority[data-priority="LOW"]::before { background: var(--border-hover); }
+.flawiusz-plan-due { flex: 0 0 auto; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.flawiusz-card > .flawiusz-error { margin: 0; padding: 10px 16px; border-top: 1px solid var(--border); }
+.flawiusz-card footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--border); background: color-mix(in srgb, var(--foreground) 2%, var(--card)); }
+.flawiusz-card footer .flawiusz-card-hint { margin-right: auto; }
+.flawiusz-card footer :is(.primary-button, .secondary-button) { min-height: 36px; text-decoration: none; }
+.flawiusz-message .flawiusz-card footer a.secondary-button { color: var(--foreground); }
 .flawiusz-plan-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .flawiusz-choice { display: grid; gap: 10px; margin: 0; padding: 14px; border: 1px solid var(--accent-border); border-radius: 12px; background: var(--accent-soft); }
 .flawiusz-choice-question { margin: 0; font-weight: 650; }
@@ -168,14 +191,7 @@
 .flawiusz-email-field :is(input, textarea):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .flawiusz-email-field textarea { min-height: 140px; max-height: 50dvh; resize: vertical; field-sizing: content; }
 .flawiusz-email .flawiusz-plan-actions { margin-top: 12px; }
-.flawiusz-deletion { margin-top: 12px; overflow: hidden; border: 1px solid var(--border); border-radius: 12px; background: var(--card); }
-.flawiusz-deletion + .flawiusz-status { margin-top: 14px; }
-.flawiusz-deletion header { display: flex; align-items: center; gap: 12px; padding: 14px 16px; }
-.flawiusz-deletion-icon {
-  display: grid; flex: 0 0 auto; width: 36px; height: 36px; place-items: center; border-radius: 10px;
-  background: color-mix(in srgb, var(--critical) 10%, var(--card)); color: var(--critical);
-}
-.flawiusz-deletion.done .flawiusz-deletion-icon { background: var(--accent-soft); color: var(--accent); }
+.flawiusz-deletion:not(.done) .flawiusz-card-icon { background: color-mix(in srgb, var(--critical) 10%, var(--card)); color: var(--critical); }
 .flawiusz-message .flawiusz-deletion header p { margin: 0; }
 .flawiusz-deletion-title { font-weight: 650; }
 .flawiusz-deletion-hint { color: var(--muted); font-size: 13px; }
@@ -190,11 +206,19 @@
 .flawiusz-deletion footer .danger-button { min-height: 36px; }
 .flawiusz-plan-editor .flawiusz-plan-task-editor { padding: 12px; border: 1px solid var(--border); border-radius: 8px; }
 .flawiusz-plan-task-editor legend { padding: 0 4px; font-weight: 600; }
-.flawiusz-tool-activity { margin-top: 8px; color: var(--muted); font-size: 13px; }
-.flawiusz-tool-activity summary { cursor: pointer; }
-.flawiusz-tool-activity ol { padding-left: 22px; list-style: decimal; }
-.flawiusz-tool-activity li { padding: 3px 0; }
-.flawiusz-tool-activity li span { margin-left: 6px; }
+.flawiusz-tool-activity { margin-top: 10px; color: var(--muted); font-size: 13px; }
+.flawiusz-tool-activity + .flawiusz-status { margin-top: 8px; }
+.flawiusz-tool-activity:first-child { margin-top: 0; }
+.flawiusz-tool-activity summary { width: fit-content; cursor: pointer; }
+.flawiusz-tool-activity summary:hover { color: var(--foreground); }
+.flawiusz-tool-activity[open] summary { margin-bottom: 8px; }
+.flawiusz-message .flawiusz-tool-activity ol { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.flawiusz-message .flawiusz-tool-activity li { display: flex; align-items: center; gap: 8px; margin: 0; }
+.flawiusz-step-mark { display: grid; flex: 0 0 auto; width: 16px; height: 16px; place-items: center; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-size: 10px; font-weight: 700; }
+.flawiusz-tool-activity li[data-ok="false"] .flawiusz-step-mark { background: color-mix(in srgb, var(--warning) 22%, var(--card)); color: var(--foreground); }
+.flawiusz-tool-activity code { font-size: 12px; opacity: 0.75; }
+.flawiusz-starters { justify-content: center; }
+.flawiusz-empty .flawiusz-starters { margin-top: 12px; }
 .flawiusz-hero-intro { flex-wrap: wrap; }
 @keyframes flawiusz-expand { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) { .flawiusz-full-chat[open] { animation: none; } }
@@ -850,3 +874,6 @@
     display: none !important;
   }
 }
+.flawiusz-full-header .flawiusz-expand { width: 42px; }
+.flawiusz-icon-button.flawiusz-expand { width: 32px; padding: 0; }
+html:has(.flawiusz-full-chat[open]) { overflow: hidden; }

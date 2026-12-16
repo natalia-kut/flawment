@@ -3,12 +3,13 @@ import { llmConfig, streamCompletion, type ChatMessage, type ToolSpec } from "./
 import { emptyReplyMessage, notSetUpMessage, randomBusyPhrase, stuckMessage } from "./phrases";
 import { systemPrompt } from "./prompt";
 import type { EmailDraft } from "./email";
+import type { Removal } from "./removal";
 import type { TaskDeletion } from "./task-deletion";
 import { splitSuggestion, suggestionReminder } from "./suggestion";
 import { turnContext } from "./turn-context";
 import type { ChoiceQuestion } from "./tools/ask";
 import type { ProjectPlanProposal } from "./project-plan-schema";
-import { flawiuszTools, runTool, type ProjectChoice, type TemplateProposal, type ToolContext } from "./tools/tool-list";
+import { flawiuszTools, runTool, type ProjectChoice, type ReadyDocument, type TemplateProposal, type ToolContext } from "./tools/tool-list";
 
 // The chat loop: ask the model, run the tools it calls, feed the results back,
 // and stream visible text to the browser as it arrives.
@@ -17,7 +18,8 @@ export type ConversationMessage = { role: "user" | "assistant"; content: string 
 
 export type AgentEvent =
   | { type: "status"; label: string }
-  | { type: "text"; text: string }
+  // replace: what Flawiusz wrote before looking something up gives way to the answer itself.
+  | { type: "text"; text: string; replace?: true }
   | { type: "template"; id: string; name: string }
   | { type: "proposal"; proposal: TemplateProposal }
   | { type: "projects"; projects: ProjectChoice[] }
@@ -25,11 +27,13 @@ export type AgentEvent =
   | { type: "email-draft"; draft: EmailDraft }
   | { type: "choices"; choice: ChoiceQuestion }
   | { type: "task-deletion"; deletion: TaskDeletion }
+  | { type: "removal"; removal: Removal }
+  | { type: "document"; document: ReadyDocument }
   | { type: "note"; text: string }
   // What the user may want to send next, offered in the message box.
   | { type: "suggestion"; text: string }
   | { type: "workspace-updated" }
-  | { type: "tool-activity"; name: string; ok: boolean }
+  | { type: "tool-activity"; name: string; label: string; ok: boolean }
   | { type: "error"; message: string };
 
 // Failsafes: end the turn if the model keeps repeating the same tool call, or
@@ -41,6 +45,9 @@ const toolSpecs: ToolSpec[] = flawiuszTools.map((tool) => ({
   type: "function",
   function: { name: tool.name, description: tool.description, parameters: z.toJSONSchema(tool.input) },
 }));
+
+const plainWords = (text: string) => text.toLowerCase().match(/[\p{L}\p{N}]+/gu)?.join(" ") ?? "";
+const sameMessage = (a: string, b: string) => plainWords(a) === plainWords(b);
 
 export async function runFlawiusz(
   conversation: ConversationMessage[],
@@ -63,6 +70,8 @@ export async function runFlawiusz(
   const callCounts = new Map<string, number>();
   const completedWrites = new Map<string, string>();
   let wroteText = false;
+  // Text of a step that only looked things up or made changes: the answer after it says it again.
+  let passing = false;
   let showedCard = false;
 
   for (let step = 1; ; step++) {
@@ -75,9 +84,16 @@ export async function runFlawiusz(
 
     let startedStep = false;
     const output = splitSuggestion((text) => {
-      // Separate text written before and after tool calls.
-      if (!startedStep && wroteText) text = `\n\n${text}`;
-      startedStep = wroteText = true;
+      const first = !startedStep;
+      startedStep = true;
+      if (first && passing) {
+        passing = false;
+        emit({ type: "text", text: text.trimStart(), replace: true });
+        return;
+      }
+      // Separate text written before and after a card.
+      if (first && wroteText) text = `\n\n${text}`;
+      wroteText = true;
       emit({ type: "text", text });
     });
     const reply = await streamCompletion(config, messages, toolSpecs, output.push, signal);
@@ -86,7 +102,8 @@ export async function runFlawiusz(
     if (reply.toolCalls.length === 0) {
       // Otherwise the chat would end on a busy phrase with no answer.
       if (!wroteText && !showedCard) emit({ type: "error", message: emptyReplyMessage });
-      else if (suggestion) emit({ type: "suggestion", text: suggestion });
+      // Models sometimes offer the message the user has just sent.
+      else if (suggestion && !sameMessage(suggestion, latest.content)) emit({ type: "suggestion", text: suggestion });
       return;
     }
     messages.push({ role: "assistant", content: reply.content, reasoning: reply.reasoning, tool_calls: reply.toolCalls });
@@ -123,7 +140,7 @@ export async function runFlawiusz(
           ? { ok: false as const, error: "Arguments were not valid JSON. Try again." }
           : await runTool(call.function.name, args, context);
 
-      if (tool) emit({ type: "tool-activity", name: tool.name, ok: result.ok });
+      if (tool) emit({ type: "tool-activity", name: tool.name, label: tool.status.replace(/…$/, ""), ok: result.ok });
       let content = result.ok && typeof result.value === "string" ? result.value : JSON.stringify(result);
       if (result.ok && tool?.changesWorkspace) {
         completedWrites.set(signature, content);
@@ -134,6 +151,7 @@ export async function runFlawiusz(
         const outcome = tool.show(result.value, emit);
         showedCard = true;
         content = outcome.content ?? content;
+        if (startedStep && outcome.content) content += " What you wrote before this stays visible: do not repeat it.";
         question ??= outcome.question;
         endTurn ||= Boolean(outcome.endTurn);
       }
@@ -141,6 +159,8 @@ export async function runFlawiusz(
       messages.push({ role: "tool", tool_call_id: call.id, content });
     }
 
+    // Text that came with a card belongs to it and stays.
+    if (startedStep) passing = !showedCard;
     if (endTurn) return;
     if (question) {
       if (!startedStep) emit({ type: "text", text: `${wroteText ? "\n\n" : ""}${question}` });

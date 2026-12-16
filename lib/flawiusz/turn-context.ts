@@ -5,16 +5,17 @@ import { weekday } from "./tools/inputs";
 
 const projectLimit = 30;
 
-/** Last week to four weeks ahead, each day with its weekday: models get "next Friday" wrong when they work it out. */
+/** Last week to four weeks ahead, each day with its weekday, then the Mondays of half a year: models get "next Friday" wrong when they work it out. */
 export function calendarText(today = workspaceToday()) {
   const monday = addDays(today, -((new Date(today).getUTCDay() + 6) % 7));
   const labels = ["Last week", "This week", "Next week", "In 2 weeks", "In 3 weeks", "In 4 weeks"];
   return [
-    `Today is ${weekday(today)}, ${today}.`,
+    `Today is ${weekday(today)}, ${today}. Tomorrow is ${weekday(addDays(today, 1))}, ${addDays(today, 1)}; no other day is tomorrow.`,
     ...labels.map((label, week) => `${label}: ${Array.from({ length: 7 }, (_, index) => {
       const day = addDays(monday, (week - 1) * 7 + index);
       return `${weekday(day).slice(0, 3)} ${day}`;
     }).join(", ")}`),
+    `Later Mondays (Friday is 4 days after): ${Array.from({ length: 22 }, (_, index) => addDays(monday, (index + 5) * 7)).join(", ")}`,
   ].join("\n");
 }
 

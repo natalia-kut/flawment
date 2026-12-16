@@ -122,68 +122,15 @@ midnight UTC.
 
 ### What Flawiusz can do
 
-- **Answer questions** about your projects (status, stages, members), tasks (open, overdue,
-  this or last week), recent comments across a project, who is away, workload per person or project, and
-  what is new in your notifications. It knows who is asking, so "my tasks" needs no name.
-- **Change tasks** when asked: add them, edit their title, description, priority,
-  deadline, assignee or stage, move them on the board and comment, with your permissions.
-  Deleting takes a click on **Delete** on the card it shows.
-- **Run a project** you manage: add and change stages, edit the project's details and
-  status, and bring people in.
-- **Record your time off**, or cancel it.
-- **Link** the tasks and projects it mentions, so you can open them from the chat.
-- **Suggest your next message:** it shows in the empty message box; **Tab** or **→** puts it
-  in, ready to send. It comes with the answer, so it uses no extra request.
-- **Ask with buttons:** when there are a few clear options, it shows them to click.
-- **Plan a new project** with tasks and suggested people, shown as a draft to edit and
-  approve.
-- **Draft an email** to people you work with (on a shared project or in your team). The
-  draft appears on a card where you can edit it; only its **Send** button sends it, one message per person, with
-  replies going to you. This needs `SMTP_URL` (Mailpit locally).
-- **Create document templates**, previewed before you save them.
+![Flawiusz says whether a project will finish on time and what needs attention](.github/screenshots/flawiusz.webp)
 
-### Demo Flawiusz
+Flawiusz answers questions about your projects, tasks and team, says whether a project will
+finish on time, changes tasks and projects when asked, plans new projects, and prepares
+documents and emails. He works with your own permissions, and deleting, removing people,
+sending emails and creating projects always wait for your click.
 
-Load the optional fixture into a migrated local development database. From
-PowerShell at the repo root:
-
-```powershell
-Get-Content -Raw prisma/seed-flawiusz-demo.sql | docker compose exec -T db psql -v ON_ERROR_STOP=1 -U app_user -d flawment
-```
-
-In a POSIX shell, use
-`docker compose exec -T db psql -v ON_ERROR_STOP=1 -U app_user -d flawment < prisma/seed-flawiusz-demo.sql`.
-Sign in as `flawiusz.demo.manager@example.test` with `FlawiuszDemo2026!`.
-The fixture uses the current Warsaw week. Rerunning resets the seeded tasks
-and moves the fictional time off to next week.
-
-1. Ask **“Plan a demo dashboard for next week with an API, a React UI and
-   accessibility checks. Consider only Adam Demo, Ola Demo and Nina Demo.
-   Check availability and explain who fits. Show me a draft.”**
-2. Expand **Tool activity** to see completed tool calls and their outcomes.
-   The staffing lookup uses skills, job titles, visible completed-project
-   memberships, recorded time off and the visible open-task count.
-3. Open **Edit plan**, change a task or assignee, and click **Apply edits**.
-   The draft stays in chat. **Create project** rechecks permissions and time off
-   before saving the project, tasks and memberships together.
-4. Ask **“Summarize last week for [Demo] Customer Portal. What was completed,
-   and what was due that week and is still open?”** Expect **3 created,
-   2 completed, and 2 due and still open**. Nina Demo is away the following
-   Monday through Friday. Expand **Tool activity** to see `summarize_week`.
-
-To show tool calls in a demo, expand **Tool activity** by the staffing
-recommendation or weekly summary.
-
-Flawiusz is scoped to Flawment and project work. Its tools use the signed-in
-person's permissions. Others' time off shows only as dates: the type is visible only to
-the person and their team lead. Project creation requires approval on the draft card,
-and in the chat tasks are deleted and emails sent only from their cards.
-Staffing suggestions are based on recorded data and cannot guarantee someone
-has capacity. Weekly summaries use recorded completion dates and the task's
-current state, so they omit reopened tasks and older completions without a
-recorded date. The tool activity shows names and outcomes. Chat-only cards
-(drafts, emails, questions with buttons) stay in the app, while read tools such as
-the weekly summary also work through MCP.
+Everything he can do, with examples and a demo to try:
+**[Flawiusz in the Wiki](https://github.com/natalia-kut/flawment/wiki/Flawiusz)**.
 
 ## Set up integrations
 
@@ -198,11 +145,11 @@ Notifications work without any setup. For the rest:
   the people its owner works with, their time off, the owner's notifications and documents
   written from templates, as its owner does, and for those who may start projects, who could
   staff a new one; a token that may also make changes adds, edits and
-  moves tasks, comments, changes projects its owner manages (details, stages, new members),
+  moves tasks, comments, changes projects its owner manages (details, stages, members),
   records its owner's time off and saves templates, with the app's own permissions and notifications.
   It can also send email to people its owner works with and delete tasks. There is no card to
   click here: the MCP client asks its user before each call, so keep that approval on for
-  `send_email` and `delete_task`. The app cannot enforce it.
+  `send_email`, `delete_task`, `delete_stage` and `remove_project_member`. The app cannot enforce it.
 - **Calendar feed and access tokens:** on **My profile → Sign-in & security**. Google
   Calendar fetches the feed from its own servers, so subscribing needs a public
   address (a deployment), not `localhost`.

@@ -8,8 +8,8 @@ const maxLength = 160;
 // White space and the start of a tag at the end of what came so far: the next chunk decides what they are.
 const undecided = /\s*(?:<(?:n(?:e(?:xt?)?)?)?)?$/;
 
-/** Sent with the latest message only: without it the model copies earlier replies that had no suggestion. */
-export const suggestionReminder = "\n\n[Reminder from the app, not the user: when your answer is finished, end it with the <next>…</next> line. Do not mention this.]";
+/** Sent with the latest message only: without it the model drifts into Polish when names are Polish, and copies earlier replies that had no suggestion. */
+export const suggestionReminder = "\n\n[Reminder from the app, not the user: write the answer and the suggestion in the language of the message above, whatever the names or earlier instructions are in. When your answer is finished, end it with the <next>…</next> line. Do not mention this.]";
 
 export const suggestionNote = (suggestion: string) => `\n${open}${suggestion}${close}`;
 
