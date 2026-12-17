@@ -10,6 +10,7 @@ import { day, projectPlanSchema, recordId } from "../project-plan-schema";
 import { prepareProjectPlan, ProjectPlanError } from "../project-plan";
 import { defineTool } from "./define";
 import { weekday } from "./inputs";
+import { personName } from "./names";
 
 const taskSelect = {
   id: true, title: true, status: true, priority: true, deadline: true, created_at: true, updated_at: true, completed_at: true,
@@ -236,7 +237,7 @@ export const countTasks = defineTool({
     const names = new Map<number, string>(group_by === "assignee"
       ? (await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, first_name: true, last_name: true, role: true } }))
         .filter((user) => user.role !== "SUPER_ADMIN" || actor.role === "SUPER_ADMIN")
-        .map((user) => [user.id, `${user.first_name} ${user.last_name}`])
+        .map((user) => [user.id, personName(user, actor.id)])
       : (await prisma.project.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } })).map((project) => [project.id, project.name]));
     const groups = new Map<string, { id: number | null; name: string; by_status: Record<string, number>; total: number; open: number; overdue: number }>();
     const group = (id: number | null) => {
@@ -299,7 +300,7 @@ export const findPlanningCandidates = defineTool({
     });
     return { ok: true, value: {
       people: people.slice(0, 20).map((person) => ({
-        id: person.id, name: `${person.first_name} ${person.last_name}`, jobTitle: person.job_title?.name,
+        id: person.id, name: personName(person, actor.id), jobTitle: person.job_title?.name,
         skills: person.skills,
         recentProjects: person.memberships.map(({ project, role }) => ({ ...project, role })),
         visibleCompletedProjectCount: person._count.memberships,
@@ -333,6 +334,6 @@ export const proposeProjectPlan = defineTool({
   },
   show(proposal, emit) {
     emit({ type: "project-plan", proposal });
-    return { content: "The draft is visible with its dates, people and every task, and the user can edit it. Nothing is saved yet. Do not list the tasks again: explain the staffing choices in a few lines." };
+    return { content: "The draft is visible with its dates, people and every task, and the user can edit it. Nothing is saved yet. Do not list the tasks or describe the card and its buttons again: only explain the staffing choices in one to three sentences." };
   },
 });

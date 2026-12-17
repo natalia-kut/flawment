@@ -7,6 +7,7 @@ import { addDays, daySpan, workspaceToday } from "@/lib/time-off/dates";
 import type { Prisma } from "@/src/generated/prisma/client";
 import { defineTool } from "./define";
 import { day, recordId } from "./inputs";
+import { personName } from "./names";
 
 const fullName = (user: { first_name: string; last_name: string }) => `${user.first_name} ${user.last_name}`;
 
@@ -122,7 +123,7 @@ export const listAbsences = defineTool({
       absences: absences.slice(0, 100).map(({ id, start_date, end_date, type, user }) => ({
         // Only their own can be removed, with remove_time_off.
         ...(user.id === actor.id ? { absence_id: id } : {}),
-        person: { id: user.id, name: fullName(user), ...(user.id === actor.id ? { is_current_user: true } : {}) },
+        person: { id: user.id, name: personName(user, actor.id), ...(user.id === actor.id ? { is_current_user: true } : {}) },
         from: start_date.toISOString().slice(0, 10), to: end_date.toISOString().slice(0, 10),
         ...(canSeeAbsenceReason(viewer, user) ? { type: absenceTypeLabels[type] } : {}),
       })),
