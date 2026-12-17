@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import TemplatePreviewDialog from "@/components/documents/template-preview-dialog";
 import { DocumentProposalCard, proposalTemplate } from "./document-proposal-card";
 import { Markdown } from "./markdown";
@@ -154,10 +155,12 @@ export function ChatLog({
       ))}
     </div>
 
-      {reading && (
-        <TemplatePreviewDialog initialProjectId={reading.project.id} onClose={() => setReading(null)} onSave={() => {}} saved saving={false} template={reading.template} />
+      {/* On the page itself: inside the full-screen chat, a dialog opened from it stays hidden behind it. */}
+      {reading && createPortal(
+        <TemplatePreviewDialog initialProjectId={reading.project.id} onClose={() => setReading(null)} onSave={() => {}} saved saving={false} template={reading.template} />,
+        document.body,
       )}
-      {previewing && previewed && (
+      {previewing && previewed && createPortal(
         <TemplatePreviewDialog
           initialProjectId={previewed.projectId}
           onClose={() => setPreviewing(null)}
@@ -165,7 +168,8 @@ export function ChatLog({
           saved={Boolean(previewed.savedId)}
           saving={Boolean(previewed.saving)}
           template={proposalTemplate(previewed)}
-        />
+        />,
+        document.body,
       )}
     </>
   );

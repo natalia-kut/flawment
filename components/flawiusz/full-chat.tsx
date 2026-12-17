@@ -25,7 +25,12 @@ export function FullChat({ chat, onClose, onOpenTemplate }: {
   }, []);
 
   return <dialog ref={dialogRef} className="flawiusz-full-chat" aria-labelledby="flawiusz-full-title"
-    onCancel={(event) => { event.preventDefault(); onClose(); }}>
+    onCancel={(event) => {
+      // A preview opened from the chat is portalled, but React still bubbles its cancel up here.
+      if (event.target !== event.currentTarget) return;
+      event.preventDefault();
+      onClose();
+    }}>
     <div className="flawiusz-full-body">
       <header className="flawiusz-full-header">
         <Image className="flawiusz-full-avatar" src="/flawiusz.png" alt="" width={44} height={44} />
