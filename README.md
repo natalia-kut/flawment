@@ -3,7 +3,7 @@
 [![CI](https://github.com/natalia-kut/flawment/actions/workflows/ci.yml/badge.svg)](https://github.com/natalia-kut/flawment/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/natalia-kut/flawment/actions/workflows/codeql.yml/badge.svg)](https://github.com/natalia-kut/flawment/actions/workflows/codeql.yml)
 
-Flawment is an early-stage project management application built with Next.js 16
+Flawment is a project management application built with Next.js 16
 (App Router), React 19, TypeScript, Tailwind CSS 4, Prisma 7, and PostgreSQL 17.
 Try it at [flawment.vercel.app](https://flawment.vercel.app).
 

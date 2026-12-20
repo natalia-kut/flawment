@@ -56,6 +56,11 @@ test("workspace tools respect project access and apply a reviewed plan atomicall
     assert.equal(await prisma.projectMembership.count({ where: { project_id: project.id } }), 2);
     const task = await prisma.task.findFirstOrThrow({ where: { project_id: project.id } });
     assert.equal(task.assigned_to, memberId);
+    // The person brought in hears of it as if added by hand; the one who created it does not.
+    const notices = await prisma.notification.findMany({ where: { task_id: task.id }, select: { user_id: true, type: true } });
+    assert.deepEqual(notices, [{ user_id: memberId, type: "TASK_ASSIGNED" }]);
+    const added = await prisma.notification.findMany({ where: { project_id: project.id }, select: { user_id: true, type: true } });
+    assert.deepEqual(added, [{ user_id: memberId, type: "PROJECT_ADDED" }]);
     const filter = { project_id: project.id, assignee_id: memberId, last_week: true, date_field: "deadline" };
     const listed = await invoke(member, "list_tasks", filter);
     assert.ok(listed.ok);
