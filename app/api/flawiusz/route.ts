@@ -1,7 +1,8 @@
 import { currentUser } from "@/lib/auth/session";
 import { runFlawiusz, type AgentEvent } from "@/lib/flawiusz/agent";
 import { parseChosenProject, parseConversation } from "@/lib/flawiusz/conversation";
-import { unavailableMessage } from "@/lib/flawiusz/phrases";
+import { ModelTimeoutError } from "@/lib/flawiusz/llm";
+import { slowMessage, unavailableMessage } from "@/lib/flawiusz/phrases";
 
 // Streams Flawiusz's reply as newline-delimited JSON events (see AgentEvent).
 
@@ -25,7 +26,7 @@ export async function POST(request: Request) {
       } catch (error) {
         if (!request.signal.aborted) {
           console.error("Flawiusz failed", error);
-          emit({ type: "error", message: unavailableMessage });
+          emit({ type: "error", message: error instanceof ModelTimeoutError ? slowMessage : unavailableMessage });
         }
       } finally {
         controller.close();

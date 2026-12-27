@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import { runFlawiusz, type AgentEvent } from "../lib/flawiusz/agent";
+import { ModelTimeoutError, streamCompletion } from "../lib/flawiusz/llm";
+import { allowedSuggestion } from "../lib/flawiusz/suggestion";
 import { emptyReplyMessage, notSetUpMessage, stuckMessage } from "../lib/flawiusz/phrases";
 import { flawiuszTools } from "../lib/flawiusz/tools/tool-list";
 import { mcpWriteTools } from "../lib/mcp/server";
@@ -233,4 +235,51 @@ test("refreshes after a successful task write and reuses its result if repeated"
   assert.deepEqual(requests[2].messages.filter(({ role }) => role === "tool").map(({ content }) => JSON.parse(content)), [
     { ok: true, value: { id: 17 } }, { ok: true, value: { id: 17 } },
   ]);
+});
+
+test("announces a change before making it and marks it once saved", async (t) => {
+  const tool = flawiuszTools.find(({ name }) => name === "create_task")!;
+  t.mock.method(tool, "run", async () => ({ ok: true, value: { id: 17, title: "Plan", project_id: 1 } }));
+  stubModel((request) => request === 0
+    ? [{ tool_calls: [{ index: 0, id: "write", function: { name: "create_task", arguments: '{"project_id":1,"title":"Plan"}' } }] }]
+    : [{ content: "Added." }]);
+
+  const events = await run();
+  const saving = events.findIndex((event) => event.type === "status" && event.saving);
+  const saved = events.findIndex((event) => event.type === "tool-activity" && event.changed);
+  assert.ok(saving >= 0 && saving < saved);
+});
+
+test("asks for text without stray characters instead of saving it", async (t) => {
+  const tool = flawiuszTools.find(({ name }) => name === "create_task")!;
+  const write = t.mock.method(tool, "run", async () => ({ ok: true, value: { id: 17 } }));
+  const call = (title: string) => [{ tool_calls: [{ index: 0, id: "write", function: {
+    name: "create_task", arguments: JSON.stringify({ project_id: 1, title }) } }] }];
+  stubModel((request) => request === 0 ? call("Testy探索") : request === 1 ? call("Testy") : [{ content: "Done" }]);
+
+  await run();
+  assert.equal(write.mock.callCount(), 1);
+  assert.match(requests[1].messages.at(-1)!.content, /Nothing was done/);
+});
+
+test("never suggests deleting, nor what a button on the card does", () => {
+  assert.equal(allowedSuggestion('Usuń zadanie "Launch announcement"', false), false);
+  assert.equal(allowedSuggestion("Delete the task", false), false);
+  assert.equal(allowedSuggestion("Wyślij maila do Zofii", true), false);
+  assert.equal(allowedSuggestion("Wyślij maila do Zofii", false), true);
+  assert.equal(allowedSuggestion("Show my upcoming absences", true), true);
+});
+
+test("gives up when the model goes silent, keep-alive comments or not", async () => {
+  globalThis.fetch = (async (_url: string, init: RequestInit) => new Response(new ReadableStream({
+    start(controller) {
+      const beat = setInterval(() => controller.enqueue(new TextEncoder().encode(": PROCESSING\n")), 10);
+      init.signal!.addEventListener("abort", () => { clearInterval(beat); controller.error(init.signal!.reason); });
+    },
+  }))) as typeof fetch;
+
+  await assert.rejects(
+    streamCompletion({ baseUrl: "http://model.test", model: "test", apiKey: "test" }, [], [], () => {}, new AbortController().signal, 60),
+    ModelTimeoutError,
+  );
 });

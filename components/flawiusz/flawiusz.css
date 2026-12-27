@@ -416,6 +416,11 @@
   overflow: hidden;
 }
 
+.flawiusz-partly-done {
+  color: var(--muted);
+  font-size: 13px;
+}
+
 .flawiusz-retry {
   align-self: flex-start;
   margin-top: 8px;

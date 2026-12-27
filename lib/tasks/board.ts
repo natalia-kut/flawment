@@ -8,6 +8,13 @@ export const boardColumns = [
   { status: "CANCELLED", label: "CANCELLED" },
 ] as const;
 
+/** The tasks someone answers for: their own, and everyone's in the projects they manage. The dashboard counts these. */
+export function isAnsweredFor(
+  task: { assignedTo: number | null; projectId: number }, userId: number, managedProjects: ReadonlySet<number>,
+) {
+  return task.assignedTo === userId || managedProjects.has(task.projectId);
+}
+
 export function isTaskOverdue(task: { deadline: string; status: string }, today: string) {
   return !!task.deadline && task.deadline < today &&
     task.status !== "COMPLETED" && task.status !== "CANCELLED";

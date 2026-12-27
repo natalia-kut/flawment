@@ -149,7 +149,8 @@ export default function ProjectTimeline({ projects, today }: { projects: Workspa
         <li><span className={styles.keyBar} />Done so far</li>
         <li><span className={styles.keyBand} />Projects overlap</li>
         <li><span className={styles.keyMilestone} />Stage deadline</li>
-        <li><span className={styles.keyOpen} />No end date</li>
+        {bars.some((bar) => bar.status === "TO_DO") && <li><span className={styles.keyPlanned} />Planned</li>}
+        {bars.some((bar) => bar.openEnded) && <li><span className={styles.keyOpen} />No end date</li>}
       </ul>
     </>}
   </div>;

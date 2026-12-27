@@ -14,6 +14,7 @@ import { sendChatEmail } from "@/lib/flawiusz/email-action";
 import type { ProjectPlanProposal } from "@/lib/flawiusz/project-plan-schema";
 import type { AgentEvent } from "@/lib/flawiusz/agent";
 import { busyPhrases, unavailableMessage } from "@/lib/flawiusz/phrases";
+import { interruptedNote, mayHaveSaved } from "@/lib/flawiusz/interrupted";
 import { suggestionNote } from "@/lib/flawiusz/suggestion";
 import type { ChoiceQuestion, ProjectChoice, ReadyDocument, TemplateProposal } from "@/lib/flawiusz/tools/tool-list";
 import { blockDetail, blockLabels } from "./labels";
@@ -51,7 +52,9 @@ type Message = {
   notes?: string[];
   // A question asked with answers to click.
   choice?: ChoiceQuestion;
-  toolActivity?: { name: string; label?: string; ok: boolean }[];
+  toolActivity?: { name: string; label?: string; ok: boolean; changed?: boolean }[];
+  // A change was being saved when the reply was last heard from.
+  saving?: boolean;
   // Projects offered as buttons when Flawiusz asks which project a template is for.
   projectChoices: ProjectChoice[];
   // On a user message sent with one of those buttons: the project id, or null for all projects.
@@ -99,8 +102,10 @@ function historyContent(message: Message) {
       : `
 [Email draft to ${people}, not sent yet. Subject: ${draft.subject}. Body: ${draft.body}]`);
   }
+  if (message.saving || (failed(message) && mayHaveSaved(message))) notes.push(`\n[${interruptedNote(message)}]`);
   // Kept in the history, or the model would stop offering one after its first replies.
-  const content = message.suggestion ? message.content + suggestionNote(message.suggestion) : message.content;
+  const text = message.content === stoppedText ? "" : message.content;
+  const content = message.suggestion ? text + suggestionNote(message.suggestion) : text;
   // Notes first: if a long reply is cut, the ids the model needs stay.
   return notes.length ? `${notes.join("").trimStart()}
 
@@ -174,10 +179,11 @@ export function useFlawiuszChat(userId: number) {
     return ask(messages, text, chosenProjectId);
   }
 
-  // Sends the last question again in place of its failed or stopped reply.
+  // Sends the last question again in place of its failed or stopped reply. Not once that reply
+  // may have changed something: asking again would, for example, add the same task twice.
   function retry() {
     const [question, reply] = messages.slice(-2);
-    if (busy || question?.role !== "user" || !reply || !failed(reply)) return;
+    if (busy || question?.role !== "user" || !reply || !failed(reply) || mayHaveSaved(reply)) return;
     const earlier = messages.slice(0, -2);
     setMessages(earlier);
     return ask(earlier, question.content, question.chosenProjectId);
@@ -216,6 +222,7 @@ export function useFlawiuszChat(userId: number) {
       Boolean(message.taskDeletions?.length) ||
       Boolean(message.removals?.length) ||
       Boolean(message.notes?.length) ||
+      mayHaveSaved(message) ||
       Boolean(message.choice) ||
       message.projectChoices.length > 0 ||
       (message.content && message.content !== stoppedText && !message.error);
@@ -234,6 +241,7 @@ export function useFlawiuszChat(userId: number) {
       switch (event.type) {
         case "status":
           setStatus(event.label);
+          if (event.saving) update((message) => ({ ...message, saving: true }));
           break;
         case "text":
           update((message) => ({ ...message, content: event.replace ? event.text : message.content + event.text }));
@@ -246,7 +254,10 @@ export function useFlawiuszChat(userId: number) {
           router.refresh();
           break;
         case "tool-activity":
-          update((message) => ({ ...message, toolActivity: [...(message.toolActivity ?? []), { name: event.name, label: event.label, ok: event.ok }] }));
+          update((message) => ({
+            ...message, saving: false,
+            toolActivity: [...(message.toolActivity ?? []), { name: event.name, label: event.label, ok: event.ok, changed: event.changed }],
+          }));
           break;
         case "projects":
           update((message) => ({ ...message, projectChoices: event.projects }));
@@ -483,11 +494,14 @@ export function useFlawiuszChat(userId: number) {
   }
 
   const last = messages.at(-1);
-  const canRetry = !busy && last !== undefined && last.role === "assistant" && failed(last);
+  const unfinished = !busy && last !== undefined && last.role === "assistant" && failed(last);
+  const canRetry = unfinished && !mayHaveSaved(last);
+  // Shown instead of Try again: part of the request may already be done.
+  const partlyDone = unfinished && mayHaveSaved(last);
 
   const suggestion = !busy && last?.role === "assistant" && !last.error ? last.suggestion : undefined;
 
-  return { messages, status, busy, canRetry, suggestion, send, retry, saveProposal, createProject, editProjectPlan, editEmail, sendEmail, deleteTasks, confirmRemoval, stop, reset };
+  return { messages, status, busy, canRetry, partlyDone, suggestion, send, retry, saveProposal, createProject, editProjectPlan, editEmail, sendEmail, deleteTasks, confirmRemoval, stop, reset };
 }
 
 export type FlawiuszChat = ReturnType<typeof useFlawiuszChat>;
