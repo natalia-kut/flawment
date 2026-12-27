@@ -5,7 +5,9 @@ import { systemPrompt } from "./prompt";
 import type { EmailDraft } from "./email";
 import type { Removal } from "./removal";
 import type { TaskDeletion } from "./task-deletion";
-import { splitSuggestion, suggestionReminder } from "./suggestion";
+import { hasStrayCharacters } from "./clean-text";
+import { conversationLanguage } from "./language";
+import { allowedSuggestion, splitSuggestion, suggestionReminder } from "./suggestion";
 import { turnContext } from "./turn-context";
 import type { ChoiceQuestion } from "./tools/ask";
 import type { ProjectPlanProposal } from "./project-plan-schema";
@@ -17,7 +19,8 @@ import { flawiuszTools, runTool, type ProjectChoice, type ReadyDocument, type Te
 export type ConversationMessage = { role: "user" | "assistant"; content: string };
 
 export type AgentEvent =
-  | { type: "status"; label: string }
+  // saving: a change is about to be made, so a reply cut off now may have made it.
+  | { type: "status"; label: string; saving?: true }
   // replace: what Flawiusz wrote before looking something up gives way to the answer itself.
   | { type: "text"; text: string; replace?: true }
   | { type: "template"; id: string; name: string }
@@ -33,7 +36,7 @@ export type AgentEvent =
   // What the user may want to send next, offered in the message box.
   | { type: "suggestion"; text: string }
   | { type: "workspace-updated" }
-  | { type: "tool-activity"; name: string; label: string; ok: boolean }
+  | { type: "tool-activity"; name: string; label: string; ok: boolean; changed?: true }
   | { type: "error"; message: string };
 
 // Failsafes: end the turn if the model keeps repeating the same tool call, or
@@ -66,7 +69,7 @@ export async function runFlawiusz(
   const system = context.actor ? `${systemPrompt}\n\n${await turnContext(context.actor)}` : systemPrompt;
   const messages: ChatMessage[] = [{ role: "system", content: system }, ...conversation];
   const latest = messages[messages.length - 1];
-  if (latest.role === "user") messages[messages.length - 1] = { ...latest, content: latest.content + suggestionReminder };
+  if (latest.role === "user") messages[messages.length - 1] = { ...latest, content: latest.content + suggestionReminder(conversationLanguage(conversation)) };
   const callCounts = new Map<string, number>();
   const completedWrites = new Map<string, string>();
   let wroteText = false;
@@ -103,7 +106,7 @@ export async function runFlawiusz(
       // Otherwise the chat would end on a busy phrase with no answer.
       if (!wroteText && !showedCard) emit({ type: "error", message: emptyReplyMessage });
       // Models sometimes offer the message the user has just sent.
-      else if (suggestion && !sameMessage(suggestion, latest.content)) emit({ type: "suggestion", text: suggestion });
+      else if (suggestion && !sameMessage(suggestion, latest.content) && allowedSuggestion(suggestion, showedCard)) emit({ type: "suggestion", text: suggestion });
       return;
     }
     messages.push({ role: "assistant", content: reply.content, reasoning: reply.reasoning, tool_calls: reply.toolCalls });
@@ -127,7 +130,7 @@ export async function runFlawiusz(
       }
 
       const tool = flawiuszTools.find((candidate) => candidate.name === call.function.name);
-      emit({ type: "status", label: tool?.status ?? "Working…" });
+      emit({ type: "status", label: tool?.status ?? "Working…", ...(tool?.changesWorkspace ? { saving: true } : {}) });
 
       let args: unknown;
       try {
@@ -138,9 +141,11 @@ export async function runFlawiusz(
       const result =
         args === null
           ? { ok: false as const, error: "Arguments were not valid JSON. Try again." }
+          : hasStrayCharacters(JSON.stringify(args), messages.filter(({ role }) => role !== "assistant").map(({ content }) => content))
+          ? { ok: false as const, error: "Nothing was done: the text has stray Chinese, Japanese or Korean characters in it. Write it again without them." }
           : await runTool(call.function.name, args, context);
 
-      if (tool) emit({ type: "tool-activity", name: tool.name, label: tool.status.replace(/…$/, ""), ok: result.ok });
+      if (tool) emit({ type: "tool-activity", name: tool.name, label: tool.status.replace(/…$/, ""), ok: result.ok, ...(result.ok && tool.changesWorkspace ? { changed: true } : {}) });
       let content = result.ok && typeof result.value === "string" ? result.value : JSON.stringify(result);
       if (result.ok && tool?.changesWorkspace) {
         completedWrites.set(signature, content);

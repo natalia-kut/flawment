@@ -16,7 +16,7 @@ import TeamRings from "./team-rings";
 import TaskPreview from "./task-preview";
 import type { TeamPerson } from "@/lib/teams/data";
 import type { WorkspaceProject } from "@/lib/projects/data";
-import { isDueThisWeek, isTaskOverdue } from "@/lib/tasks/board";
+import { isAnsweredFor, isDueThisWeek, isTaskOverdue } from "@/lib/tasks/board";
 import { taskAssigneeKey } from "@/lib/tasks/filters";
 import { taskPriorityLabels } from "@/lib/tasks/labels";
 import styles from "./dashboard.module.css";
@@ -112,11 +112,11 @@ export default function Dashboard({ chat, firstName, celebrations = [], workspac
   // Per project: where you plan the work (coordinator, owner) everyone's deadlines count;
   // elsewhere only your own. Managing one project says nothing about the others.
   const managed = new Set(projects.filter((project) => project.canManageTasks).map((project) => project.id));
-  const counted = open.filter((task) => task.assignedTo === userId || managed.has(task.projectId));
+  const counted = open.filter((task) => isAnsweredFor(task, userId, managed));
   const overdue = counted.filter((task) => task.overdue);
   const dueThisWeek = counted.filter((task) => isDueThisWeek(task, today));
-  // The board shows everyone's tasks or only yours; for someone who manages no project, only theirs.
-  const scopeParam = managed.size > 0 ? "" : "&mine=1";
+  // The board opens on the same tasks the tile counted: everyone's, yours, or yours and those in projects you manage.
+  const scopeParam = managed.size === projects.length ? "" : managed.size > 0 ? "&mine=managed" : "&mine=1";
 
   // Up next: what the header counts, most urgent first (late work has the earliest deadlines),
   // your own winning ties; then other open work to fill the list.

@@ -60,7 +60,8 @@
 .keyBar { width: 22px; height: 10px; background: linear-gradient(90deg, var(--accent) 55%, #b9dcd8 55%); border-radius: 3px; }
 .keyBand { width: 22px; height: 12px; background: repeating-linear-gradient(135deg, rgb(31 111 107 / 18%) 0 4px, transparent 4px 8px); border-radius: 3px; }
 .keyMilestone { width: 8px; height: 8px; margin: 0 4px; border: 2px solid var(--foreground); border-radius: 2px; transform: rotate(45deg); }
-.keyOpen { width: 22px; height: 10px; background: linear-gradient(90deg, var(--border-hover), transparent); border-radius: 3px; }
+.keyPlanned { width: 22px; height: 10px; background: var(--border-hover); border-radius: 3px; }
+.keyOpen { width: 22px; height: 10px; background: linear-gradient(90deg, #b9dcd8, transparent); border-radius: 3px; }
 
 @keyframes grow { from { transform: scaleX(0); } }
 

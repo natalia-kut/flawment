@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import TemplatePreviewDialog from "@/components/documents/template-preview-dialog";
+import { withoutIds } from "@/lib/flawiusz/clean-text";
 import { DocumentProposalCard, proposalTemplate } from "./document-proposal-card";
 import { Markdown } from "./markdown";
 import { ProjectPlanCard } from "./project-plan-card";
@@ -72,7 +73,7 @@ export function ChatLog({
             <p>{message.content}</p>
           ) : (
             <>
-              {message.content && <Markdown text={message.content} />}
+              {message.content && <Markdown text={withoutIds(message.content)} />}
               {message.choice && (
                 <ChoiceCard choice={message.choice} onAnswer={(answer) => void chat.send(answer)}
                   // Only the latest question can be answered.
@@ -137,6 +138,11 @@ export function ChatLog({
                 <button type="button" className="secondary-button flawiusz-retry" onClick={() => void chat.retry()}>
                   Try again
                 </button>
+              )}
+              {chat.partlyDone && message.id === chat.messages.at(-1)?.id && (
+                <p className="flawiusz-partly-done">
+                  Some changes may already be saved. Check them, then ask Flawiusz for what is still missing.
+                </p>
               )}
               {!!message.toolActivity?.length && <ToolSteps steps={message.toolActivity} working={message.id === workingId} />}
               {message.id === workingId && (

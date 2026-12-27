@@ -21,6 +21,11 @@ export function llmConfig(): LlmConfig | null {
   return baseUrl && model && apiKey ? { baseUrl: baseUrl.replace(/\/+$/, ""), model, apiKey } : null;
 }
 
+/** The model sent nothing for too long; free models sometimes stall without closing the connection. */
+export class ModelTimeoutError extends Error {}
+
+const silenceLimit = 90_000;
+
 type StreamChunk = {
   // OpenRouter reports failures after a 200 response this way (rate limit, provider error).
   error?: { message?: string; code?: number | string };
@@ -40,6 +45,32 @@ export async function streamCompletion(
   tools: ToolSpec[],
   onText: (text: string) => void,
   signal: AbortSignal,
+  maxSilence = silenceLimit,
+): Promise<{ content: string; reasoning: string; toolCalls: ToolCall[] }> {
+  const silence = new AbortController();
+  const giveUp = () => silence.abort(new ModelTimeoutError(`The model sent nothing for ${maxSilence} ms.`));
+  let timer = setTimeout(giveUp, maxSilence);
+  // Only real chunks count: keep-alive comments arrive even while the model is stuck.
+  const heard = () => {
+    clearTimeout(timer);
+    timer = setTimeout(giveUp, maxSilence);
+  };
+  try {
+    return await readCompletion(config, messages, tools, onText, AbortSignal.any([signal, silence.signal]), heard);
+  } catch (error) {
+    throw silence.signal.aborted && !signal.aborted ? silence.signal.reason : error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function readCompletion(
+  config: LlmConfig,
+  messages: ChatMessage[],
+  tools: ToolSpec[],
+  onText: (text: string) => void,
+  signal: AbortSignal,
+  heard: () => void,
 ): Promise<{ content: string; reasoning: string; toolCalls: ToolCall[] }> {
   const response = await fetch(`${config.baseUrl}/chat/completions`, {
     method: "POST",
@@ -80,6 +111,7 @@ export async function streamCompletion(
         // Skip anything that isn't a chunk (keep-alives, partial or malformed lines).
         continue;
       }
+      heard();
       if (chunk.error || chunk.choices?.[0]?.finish_reason === "error") {
         throw new Error(`Model server failed mid-answer: ${chunk.error?.message ?? "finish_reason error"} (${chunk.error?.code ?? "no code"})`);
       }

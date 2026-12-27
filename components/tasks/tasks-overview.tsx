@@ -10,7 +10,7 @@ import { useRouter, useSearchParams, type ReadonlyURLSearchParams } from "next/n
 import type { WorkspaceProject } from "@/lib/projects/data";
 import { emptyTaskFilters, filterTasks, taskAssigneeKey, type TaskFilters } from "@/lib/tasks/filters";
 import { getOverviewTasks, filterOverviewTasks } from "@/lib/tasks/overview";
-import { boardColumns, isDueThisWeek, isTaskOverdue, taskProgress } from "@/lib/tasks/board";
+import { boardColumns, isAnsweredFor, isDueThisWeek, isTaskOverdue, taskProgress } from "@/lib/tasks/board";
 import { changeTaskStatusAction } from "@/lib/tasks/actions";
 import styles from "./tasks-board.module.css";
 import details from "@/components/ui/details-dialog.module.css";
@@ -47,11 +47,12 @@ type TaskStatus = ReturnType<typeof getOverviewTasks>[number]["status"];
  * link find it as it was. `project` null: none chosen yet, so the tab remembered on
  * this device is used; "" is All projects.
  */
-type BoardState = { project: string | null; filters: TaskFilters; overdueOnly: boolean; weekOnly: boolean; mineOnly: boolean; groupBy: "project" | "person" };
+type BoardState = { project: string | null; filters: TaskFilters; overdueOnly: boolean; weekOnly: boolean; mine: "" | "1" | "managed"; groupBy: "project" | "person" };
 const BOARD_PARAMS = ["in", "q", "assignee", "stage", "priority", "overdue", "week", "mine", "group"] as const;
 
 function readBoardState(search: URLSearchParams | ReadonlyURLSearchParams, projects: readonly { id: number }[]): BoardState {
   const linked = search.get("in");
+  const mine = search.get("mine");
   const known = linked !== null && projects.some((project) => String(project.id) === linked);
   // A link that sets anything on the board (Overdue on the dashboard, say) means all projects
   // unless it names one: the tab remembered from last time could hide what the link is about.
@@ -62,7 +63,7 @@ function readBoardState(search: URLSearchParams | ReadonlyURLSearchParams, proje
       stage: search.get("stage") ?? "", priority: search.get("priority") ?? "" },
     overdueOnly: search.get("overdue") === "1",
     weekOnly: search.get("week") === "1",
-    mineOnly: search.get("mine") === "1",
+    mine: mine === "1" || mine === "managed" ? mine : "",
     groupBy: search.get("group") === "person" ? "person" : "project",
   };
 }
@@ -71,7 +72,7 @@ function boardSearch(state: BoardState, projectId: string) {
   const params = new URLSearchParams(window.location.search);
   const values: Record<(typeof BOARD_PARAMS)[number], string> = {
     in: projectId, q: state.filters.query, assignee: state.filters.assignee, stage: state.filters.stage,
-    priority: state.filters.priority, overdue: state.overdueOnly ? "1" : "", week: state.weekOnly ? "1" : "", mine: state.mineOnly ? "1" : "",
+    priority: state.filters.priority, overdue: state.overdueOnly ? "1" : "", week: state.weekOnly ? "1" : "", mine: state.mine,
     group: state.groupBy === "person" ? "person" : "",
   };
   for (const key of BOARD_PARAMS) {
@@ -92,7 +93,7 @@ export default function TasksOverview({ projects, currentUserId, today }: {
   const search = useSearchParams();
   const [board, setBoard] = useState(() => readBoardState(search, projects));
   const [error, setError] = useState("");
-  const { filters, overdueOnly, weekOnly, mineOnly, groupBy, project: chosenProjectId } = board;
+  const { filters, overdueOnly, weekOnly, mine, groupBy, project: chosenProjectId } = board;
   // Tabs: A–Z by default; once the user drags them, their own order (new projects join A–Z at the end).
   const savedOrder = readOrder(useSyncExternalStore(subscribeToStorage,
     () => localStorage.getItem(ORDER_STORAGE_KEY), () => null));
@@ -171,9 +172,11 @@ export default function TasksOverview({ projects, currentUserId, today }: {
   function closeDetails() { setDetailsId(null); }
   const formatShortDeadline = (value: string) => value ? new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(value + "T00:00:00Z")) : "No deadline";
   type BoardTask = (typeof allTasks)[number];
+  const managed = new Set(projects.filter((project) => project.canManageTasks).map((project) => project.id));
+  const inScope = (task: { assignedTo: number | null; projectId: number }) =>
+    !mine || (mine === "1" ? task.assignedTo === currentUserId : isAnsweredFor(task, currentUserId, managed));
   const tasks = filterOverviewTasks(allTasks, filters, projectId)
-    .filter((task) => (!overdueOnly || isTaskOverdue(task, today)) && (!weekOnly || isDueThisWeek(task, today)) &&
-      (!mineOnly || task.assignedTo === currentUserId));
+    .filter((task) => (!overdueOnly || isTaskOverdue(task, today)) && (!weekOnly || isDueThisWeek(task, today)) && inScope(task));
   const overdue = allTasks.filter((task) => isTaskOverdue(task, today) && (!projectId || String(task.projectId) === projectId));
   const assigneeNames = new Map(allTasks.map((task) => [taskAssigneeKey(task), task.assigneeName] as const));
   // The person filtered by stays a choice after their last task went to someone else,
@@ -191,7 +194,7 @@ export default function TasksOverview({ projects, currentUserId, today }: {
   const selectedProject = projects.find((project) => String(project.id) === projectId);
   // The project a task can be added to when the board is empty: the one picked, if you may add tasks to it.
   const emptyAddTo = singleProject ? creatable.find((project) => String(project.id) === projectId) : undefined;
-  const anyFilter = overdueOnly || weekOnly || mineOnly || Object.values(filters).some(Boolean);
+  const anyFilter = overdueOnly || weekOnly || mine !== "" || Object.values(filters).some(Boolean);
   const groups: (readonly [string, string])[] = Array.from(new Map(tasks.map((task) => grouping === "project"
     ? [String(task.projectId), task.projectName] as const
     : [taskAssigneeKey(task), task.assigneeName] as const)));
@@ -234,7 +237,7 @@ export default function TasksOverview({ projects, currentUserId, today }: {
     };
     return (!projectId || String(created.projectId) === projectId) && filterTasks([created], filters).length > 0 &&
       (!overdueOnly || isTaskOverdue(created, today)) && (!weekOnly || isDueThisWeek(created, today)) &&
-      (!mineOnly || assignedTo === currentUserId);
+      inScope(created);
   }
   // The card gliding to its new place, the only one named for the view transition.
   const [gliding, setGliding] = useState<number | null>(null);
@@ -359,7 +362,7 @@ export default function TasksOverview({ projects, currentUserId, today }: {
       <span className={styles.overdueDot} aria-hidden="true" />
       <strong>{overdue.length} overdue {overdue.length === 1 ? "task" : "tasks"}</strong>
       <button type="button" className={styles.showMore} onClick={() => {
-        change({ overdueOnly: true, weekOnly: false, mineOnly: false, filters: { ...emptyTaskFilters } });
+        change({ overdueOnly: true, weekOnly: false, mine: "", filters: { ...emptyTaskFilters } });
       }}>Show them</button>
     </p>}
     <div className={controls.toolbar} role="group" aria-label="Task filters">
@@ -391,14 +394,18 @@ export default function TasksOverview({ projects, currentUserId, today }: {
         </select>
         <label className={controls.chip}><input type="checkbox" checked={overdueOnly} onChange={(e) => change({ overdueOnly: e.target.checked })} />Overdue</label>
         <label className={controls.chip}><input type="checkbox" checked={weekOnly} onChange={(e) => change({ weekOnly: e.target.checked })} />Due this week</label>
-        <label className={controls.chip}><input type="checkbox" checked={mineOnly} onChange={(e) => change({ mineOnly: e.target.checked })} />Only my tasks</label>
+        <label className={controls.chip}><input type="checkbox" checked={mine === "1"} onChange={(e) => change({ mine: e.target.checked ? "1" : "" })} />Only my tasks</label>
+        {/* Only where it differs from everyone's tasks and from your own. */}
+        {(mine === "managed" || (managed.size > 0 && managed.size < projects.length)) &&
+          <label className={controls.chip}><input type="checkbox" checked={mine === "managed"}
+            onChange={(e) => change({ mine: e.target.checked ? "managed" : "" })} />Mine and projects I manage</label>}
       </div>
     </div>
     <div className={controls.statusRow}>
       <div className={controls.statusText}>
         <p className={controls.status} role="status" aria-live="polite">{saving !== null ? "Saving task status…" : message || "Showing " + tasks.length + " of " + scopeTasks.length + " tasks"}</p>
         {anyFilter && <button className={controls.clear} type="button"
-          onClick={() => change({ filters: { ...emptyTaskFilters }, overdueOnly: false, weekOnly: false, mineOnly: false })}>
+          onClick={() => change({ filters: { ...emptyTaskFilters }, overdueOnly: false, weekOnly: false, mine: "" })}>
           Clear filters
         </button>}
       </div>

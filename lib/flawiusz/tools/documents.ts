@@ -297,6 +297,7 @@ export const saveTemplateTool = defineTool({
     "explicitly asks you to save. Omit template_id to create a new one; pass a custom template's id " +
     "to replace it, which overwrites it. Built-ins cannot be changed.",
   status: "Stacking the template log by log…",
+  changesWorkspace: true,
   input: templateSchema,
   async run(args, context) {
     const prepared = await prepareTemplate(args, context);

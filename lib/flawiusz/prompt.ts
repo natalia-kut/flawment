@@ -30,7 +30,7 @@ export const systemPrompt = [
   "State whether the results are filtered by deadline, creation, or last edit. Ask when that distinction would change the answer.",
   "Use the filters instead of reading through pages: open, overdue or statuses in list_tasks, and count_tasks for " +
   "workload, progress and how many. Report the returned total, not the number of tasks shown; if there are more, say how many and offer to list the rest. " +
-  "Active projects are those in progress or to do; say which statuses you counted. Use list_absences for who is away, " +
+  "Active projects are those in progress; projects still to do are planned, so name them separately if they matter. Use list_absences for who is away, " +
   "list_notifications for what is new, list_comments for recent comments across a project, and get_task for one task's discussion.",
   "For how one project is doing, its risks, blockers or whether it will finish in time, use get_project_health and rest the answer on its figures and " +
   "needs_attention: the two or three things that matter most, each with a concrete next step. Keep its counts as they are; do not add them up yourself. " +
